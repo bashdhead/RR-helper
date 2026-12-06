@@ -8,6 +8,7 @@ for p in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do [ ! -x "$p" ] ||
 if [ "$1" != private ]; then exec "$BB" nsenter -t 1 -m -- "$BB" unshare -m --propagation private /system/bin/sh "$0" private "$@"; fi
 shift
 id=$1; ROOTFS=$2; FAMILY=$3; CATALOG=$4; NAME_B64=$5; NUMBER=$6; USER_ID=$7; REQUEST=$8; UUID=$9; MOUNT_BASE=${10}
+IMAGE_OFFSET=${11:-0};IMAGE_SIZE=${12:-0}
 FILES=$("$BB" dirname "$0")
 . "$FILES/distro-inspect-common.sh"
 distro_safe_id "$id" && distro_safe_root "$ROOTFS" || fail 'Invalid existing Linux installation.'
@@ -19,8 +20,8 @@ if [ -n "$REQUEST" ]; then
     . "$FILES/distro-partition-common.sh"
     partition_resolve "$REQUEST"
     [ "$PART_UUID" = "$UUID" ] || fail 'The selected Linux filesystem changed.'
-    if [ "${11}" != inherited ] && partition_namespace_pid; then
-        exec "$BB" nsenter -t "$PART_NS_PID" -m -- "$BB" unshare -m --propagation private /system/bin/sh "$0" private "$id" "$ROOTFS" "$FAMILY" "$CATALOG" "$NAME_B64" "$NUMBER" "$USER_ID" "$REQUEST" "$UUID" "$MOUNT_BASE" inherited
+    if [ "${13}" != inherited ] && partition_namespace_pid; then
+        exec "$BB" nsenter -t "$PART_NS_PID" -m -- "$BB" unshare -m --propagation private /system/bin/sh "$0" private "$id" "$ROOTFS" "$FAMILY" "$CATALOG" "$NAME_B64" "$NUMBER" "$USER_ID" "$REQUEST" "$UUID" "$MOUNT_BASE" "$IMAGE_OFFSET" "$IMAGE_SIZE" inherited
     fi
     case "$ROOTFS" in "$MOUNT_BASE"|"$MOUNT_BASE"/*) ;; *) fail 'Invalid partition chroot folder.' ;; esac
     partition_existing_mount "$MOUNT_BASE" ro
@@ -46,7 +47,8 @@ REG=/data/local/.rr-helper-existing/$id
 partition_label_b64=$(printf '%s' "${PART_LABEL-}" | "$BB" base64 -w 0)
 printf "ROOTFS='%s'\nFAMILY='%s'\nCATALOG='%s'\nNAME_B64='%s'\nNUMBER='%s'\nUSER_ID='%s'\nREQUEST='%s'\nUUID='%s'\nMOUNT_BASE='%s'\nDEVICE='%s'\nDEVICE_ID='%s'\nFILESYSTEM='%s'\nPARTITION_LABEL_B64='%s'\n" "$ROOTFS" "$FAMILY" "$CATALOG" "$NAME_B64" "$NUMBER" "$USER_ID" "$REQUEST" "$UUID" "$MOUNT_BASE" "${PART_DEVICE-}" "${PART_DEVICE_ID-}" "${PART_FS-}" "$partition_label_b64" > "$REG/.config-$$" || exit 2
 "$BB" chmod 600 "$REG/.config-$$" && "$BB" mv -f "$REG/.config-$$" "$REG/config" || exit 2
-for pair in distro-existing-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh filesystem-probe:filesystem-probe distro-inspect-common.sh:inspect.sh; do
+printf "IMAGE_OFFSET='%s'\nIMAGE_SIZE='%s'\n" "$IMAGE_OFFSET" "$IMAGE_SIZE" >> "$REG/config" || exit 2
+for pair in distro-existing-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh filesystem-probe:filesystem-probe distro-inspect-common.sh:inspect.sh distro-pmos-prepare.sh:pmos.sh; do
     source=${pair%:*}; destination=${pair#*:}
     "$BB" cp "$FILES/$source" "$REG/.asset-$$" || exit 2
     "$BB" chmod 700 "$REG/.asset-$$" && "$BB" mv -f "$REG/.asset-$$" "$REG/$destination" || exit 2
@@ -67,6 +69,7 @@ done
 # bypassed RR's distro identity and prompt setup. Only replace a file that is
 # clearly one of those RR lix launchers; unrelated user scripts are preserved.
 for termux_home in /data/user/$USER_ID/com.termux/files/home /data/data/com.termux/files/home; do
+    [ "$id" = legacy-lix ] || break
     [ -d "$termux_home" ] && [ ! -L "$termux_home" ] || continue
     old_ch=$termux_home/ch
     if [ -e "$old_ch" ] && [ ! -L "$old_ch" ] &&

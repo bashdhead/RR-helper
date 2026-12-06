@@ -1,0 +1,7 @@
+Distro icons and additional wallpapers
+
+CentOS, Fedora, Parrot Security, Void Linux and openSUSE glyphs: Simple Icons (CC0-1.0), https://github.com/simple-icons/simple-icons . Distro names and marks belong to their respective projects.
+BackBox icon: Papirus icon theme (GPL-3.0), https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/blob/master/Papirus/64x64/apps/distributor-logo-backbox.svg . Corresponding SVG source and GPL terms are published with the wallpapers.
+postmarketOS/Nura glyph: the project logo from https://postmarketos.org/static/img/2026-09/logo-new.svg (symbol only, without the wordmark). Copyright belongs to the project; see https://postmarketos.org/ for upstream terms.
+Parrot Echo wallpaper: https://github.com/ParrotSec/parrot-wallpapers/blob/master/backgrounds/echo.jpg ; upstream copyright notice is included with the published artwork.
+The other added desktop backgrounds are original RR compositions using those logos. Their SVG sources and attribution are published at https://github.com/bashdhead/RR-helper/tree/main/wallpapers . Wallpaper image files are downloaded separately and are not bundled in the APK.

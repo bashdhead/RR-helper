@@ -38,7 +38,8 @@ final class DistroActions {
         String label=Base64.encodeToString(variant.label.getBytes(StandardCharsets.UTF_8),Base64.NO_WRAP);
         run(context,"distro-existing-refresh.sh",variant.id,variant.target(),variant.family,variant.catalogId,label,
                 String.valueOf(variant.number),String.valueOf(android.os.Process.myUid()/100000),
-                variant.partition==null?"":variant.partition.request,variant.partition==null?"":variant.partition.uuid,variant.existingMount());
+                variant.partition==null?"":variant.partition.request,variant.partition==null?"":variant.partition.uuid,variant.existingMount(),
+                String.valueOf(variant.partition==null?0:variant.partition.imageOffset),String.valueOf(variant.partition==null?0:variant.partition.imageBytes));
     }
 
     static void stop(Context context,DistroCatalog.Variant variant,boolean unmount) throws IOException {

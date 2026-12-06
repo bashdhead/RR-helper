@@ -20,3 +20,10 @@ aarch64-linux-gnu-strip app/src/main/assets/filesystem-probe
 
 Build dependency: `libblkid-dev`. Notices and LGPL terms are in
 `app/src/main/assets/notices/`.
+
+The same helper can map a verified inner filesystem range using an auto-clearing
+loop device. `--image-mount DEVICE OFFSET LENGTH TARGET TYPE ro|rw` bounds the
+mapping to that range; `--image-loop` and `--image-device` verify a loop's backing
+inode/device and range before reuse. Android-side scripts enforce the protected
+partition policy and match the UUID/range against a fresh partition-table probe.
+Ordinary signature probing continues to open its input read-only.

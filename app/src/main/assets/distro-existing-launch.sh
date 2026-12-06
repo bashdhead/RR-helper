@@ -32,5 +32,5 @@ cleanup() { [ "$PART_MOUNT_OWNED" != 1 ] || "$BB" umount "$MOUNT_BASE" 2>/dev/nu
 trap cleanup EXIT
 [ -d "$ROOTFS/root" ] && [ ! -L "$ROOTFS" ] || exit 2
 distro_os_file "$ROOTFS" >/dev/null || exit 2
-export RR_EXISTING_CATALOG="$CATALOG" RR_EXISTING_USER="$USER_ID"
+export RR_EXISTING_CATALOG="$CATALOG" RR_EXISTING_USER="$USER_ID" RR_EXISTING_FAMILY="$FAMILY"
 /system/bin/sh "$FILES/core.sh" existing "$ROOTFS" "$id" "$@"

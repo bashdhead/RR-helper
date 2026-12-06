@@ -180,7 +180,7 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
             DistroCatalog.Variant variant=DistroCatalog.find(id);
             choice(variant.label,"AnLinux · ARM64 root filesystem",logo(variant.family),R.color.outline_blue,() -> fetch(variant));
         }
-        choice("openSUSE","Leap · Tumbleweed · ARM64",R.drawable.ic_linux,R.color.outline_blue,() -> variants("opensuse"));
+        choice("openSUSE","Leap · Tumbleweed · ARM64",logo("opensuse"),R.color.outline_blue,() -> variants("opensuse"));
     }
 
     private void variants(String family) {

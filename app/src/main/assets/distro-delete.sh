@@ -18,6 +18,7 @@ fi
 FILES=$("$BB" dirname "$0")
 . "$FILES/distro-runtime-common.sh"
 distro_resolve "$requested_id"
+[ "${IMAGE_OFFSET:-0}" = 0 ] || fail 'Deleting a mainline root inside a partition image is not supported. Its boot layout was preserved.'
 if [ -f "$FILES/distro-export.sh" ];then
     export_status=$(/system/bin/sh "$FILES/distro-export.sh" status "$requested_id") || exit 2
     if printf '%s\n' "$export_status" | "$BB" awk -F '\t' '$1=="mounted" && $2=="MQ==" {found=1} END {exit !found}';then

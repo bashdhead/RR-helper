@@ -137,7 +137,7 @@ final class DistroInventory {
                 DistroCatalog.Variant base=DistroCatalog.detected(values.get("catalog"),values.get("family"));
                 PartitionTarget partition=null;
                 if (values.containsKey("uuid")) partition=new PartitionTarget(values.get("request"),values.get("device"),values.get("deviceId"),
-                        values.get("partitionLabel"),values.get("filesystem"),values.get("uuid"));
+                        values.get("partitionLabel"),values.get("filesystem"),values.get("uuid"),Long.parseLong(values.getOrDefault("imageOffset","0")),Long.parseLong(values.getOrDefault("imageBytes","0")));
                 String label=values.getOrDefault("label",base.label);
                 if (!DistroInstallations.validName(label)) label=base.label;
                 int number=Integer.parseInt(values.getOrDefault("number","1"));
@@ -175,6 +175,7 @@ final class DistroInventory {
             } catch (IllegalArgumentException ignored) {}
         }
         sort(entries);cache(context,entries);
+        DistroShortcuts.refreshArtwork(context,entries);
         return entries;
     }
 

@@ -60,6 +60,7 @@ scan_root() {
             emit available 1;emit mounted 0;emit running 0;emit identity "$identity"
             emit request "$request";emit device "$PART_DEVICE";emit deviceId "$PART_DEVICE_ID";emit partitionLabel "$PART_LABEL"
             emit uuid "$PART_UUID";emit filesystem "$PART_FS"
+            emit imageOffset "${IMAGE_OFFSET:-0}";emit imageBytes "${IMAGE_SIZE:-0}"
         else
             storage "$pretty" 'This Linux installation is inside a partition image or a read-only filesystem. It is listed for identification.'
             emit filesystem "$PART_FS ($description)"
@@ -99,25 +100,27 @@ if [ -z "$FS_LAYOUT" ]; then
     esac
 else
     # A postmarketOS flashable rootfs may itself contain a GPT/MBR image.
-    # Read each inner filesystem through a read-only loop; never repartition.
+    # The same bounded, auto-clearing loop mapping is reused by the chroot
+    # launcher. Discovery mounts it read-only and saves its exact identity.
     partitions=$(filesystem_value PARTS)
     part=1
     while [ "$part" -le "${partitions:-0}" ]; do
         inner_type=$(filesystem_value "part$part.TYPE");offset=$(filesystem_value "part$part.OFFSET")
         inner_name=$(filesystem_value "part$part.LABEL");[ -n "$inner_name" ] || inner_name=$(filesystem_value "part$part.NAME")
+        inner_size=$(filesystem_value "part$part.SIZE");inner_uuid=$(filesystem_value "part$part.UUID")
         if partition_linux_filesystem "$inner_type" && "$BB" grep -qw "$inner_type" /proc/filesystems; then
-            loop_candidate=$("$BB" losetup -f) || break
-            if "$BB" losetup -r -o "$offset" "$loop_candidate" "$PART_DEVICE" 2>/dev/null; then
-                loop=$loop_candidate
-                "$BB" mkdir -p "$work/root"
-                if "$BB" mount -t "$inner_type" -o "$(partition_readonly_options "$inner_type")" "$loop" "$work/root" 2>/dev/null; then
-                    mounted=$work/root;PART_FS=$inner_type
-                    scan_root "$work/root" "$PART_DEVICE" 0
-                    "$BB" umount "$mounted" || exit 2;mounted=
+            case "$inner_type" in erofs|squashfs) part=$((part+1));continue ;; esac
+            if [ -n "$inner_uuid" ]; then
+                IMAGE_OFFSET=$offset;IMAGE_SIZE=$inner_size
+                partition_resolve "$request"
+                key=$(printf '%s' "$PART_UUID" | "$BB" sha256sum | "$BB" cut -c 1-12)
+                mount_base=/data/local/lix/rr-partitions/$key
+                if (partition_existing_mount "$mount_base" ro) >"$work/mount.log" 2>&1; then
+                    PART_MOUNT_OWNED=1
+                    scan_root "$mount_base" "$mount_base" 1
+                    "$BB" umount "$mount_base" || exit 2;PART_MOUNT_OWNED=0
                 fi
-                "$BB" losetup -d "$loop" || exit 2
             fi
-            loop=
         elif [ "$inner_type" = crypto_LUKS ]; then
             storage "Encrypted Linux · ${inner_name:-$PART_LABEL}" 'LUKS encrypted root inside the partition image. Unlock it in Linux to identify the installed distro.'
         fi

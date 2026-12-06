@@ -8,8 +8,13 @@ import java.util.Locale;
 
 final class PartitionTarget {
     final String request, device, deviceId, label, filesystem, uuid, key, mountBase;
+    final long imageOffset, imageBytes;
 
     PartitionTarget(String request, String device, String deviceId, String label, String filesystem, String uuid) {
+        this(request,device,deviceId,label,filesystem,uuid,0,0);
+    }
+
+    PartitionTarget(String request, String device, String deviceId, String label, String filesystem, String uuid,long imageOffset,long imageBytes) {
         if (request == null || !(request.matches("/dev/block/sda[1-9][0-9]*")
                 || request.matches("/dev/block/by-name/[A-Za-z0-9][A-Za-z0-9._-]{0,63}")))
             throw new IllegalArgumentException("Invalid partition path.");
@@ -18,8 +23,12 @@ final class PartitionTarget {
                 || deviceId == null || !deviceId.matches("[0-9]+:[0-9]+")
                 || uuid == null || !uuid.matches("[A-Za-z0-9-]+") || PartitionPolicy.protectedName(label))
             throw new IllegalArgumentException("Invalid or protected partition identity.");
+        if (imageOffset<0 || imageBytes<0 || (imageOffset==0)!=(imageBytes==0) || imageOffset%512!=0 || imageBytes%512!=0
+                || imageOffset>Long.MAX_VALUE-imageBytes)
+            throw new IllegalArgumentException("Invalid inner filesystem range.");
         this.request=request; this.device=device; this.deviceId=deviceId; this.label=label;
         this.filesystem=filesystem; this.uuid=uuid;
+        this.imageOffset=imageOffset;this.imageBytes=imageBytes;
         try {
             byte[] digest=MessageDigest.getInstance("SHA-256").digest(uuid.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex=new StringBuilder();
@@ -36,10 +45,10 @@ final class PartitionTarget {
 
     JSONObject json() throws JSONException {
         return new JSONObject().put("request",request).put("device",device).put("deviceId",deviceId)
-                .put("label",label).put("filesystem",filesystem).put("uuid",uuid);
+                .put("label",label).put("filesystem",filesystem).put("uuid",uuid).put("imageOffset",imageOffset).put("imageBytes",imageBytes);
     }
     static PartitionTarget from(JSONObject value) throws JSONException {
         return new PartitionTarget(value.getString("request"),value.getString("device"),value.getString("deviceId"),
-                value.getString("label"),value.getString("filesystem"),value.getString("uuid"));
+                value.getString("label"),value.getString("filesystem"),value.getString("uuid"),value.optLong("imageOffset",0),value.optLong("imageBytes",0));
     }
 }

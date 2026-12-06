@@ -28,4 +28,18 @@ public class DistroDiscoveryCacheTest {
         assertEquals("gpt disk image (ext2, crypto_LUKS)",restored.filesystem);
         assertEquals(fields.get("detail"),restored.detail);
     }
+
+    @Test public void nestedRootRetainsItsExactRangeAcrossSavedInstallations() throws Exception {
+        PartitionTarget partition=new PartitionTarget("/dev/block/sda33","/dev/block/sda33","259:17","linux","ext4",
+                "01234567-89ab-cdef-0123-456789abcdef",4294967296L,8589934592L);
+        DistroCatalog.Variant original=DistroCatalog.Variant.existing(DistroCatalog.detected("existing-linux","postmarketos"),
+                "existing-pmos","postmarketOS",partition.mountBase,partition);
+        DistroCatalog.Variant restored=DistroInstallations.from(new JSONObject(DistroInstallations.json(original).toString()));
+        assertEquals(4294967296L,restored.partition.imageOffset);
+        assertEquals(8589934592L,restored.partition.imageBytes);
+        assertEquals("postmarketos",restored.family);
+        assertEquals(partition.mountBase,restored.existingMount());
+        assertThrows(IllegalArgumentException.class,() -> new PartitionTarget("/dev/block/sda33","/dev/block/sda33","259:17","linux","ext4","id",1,4096));
+        assertThrows(IllegalArgumentException.class,() -> new PartitionTarget("/dev/block/sda33","/dev/block/sda33","259:17","linux","ext4","id",4096,0));
+    }
 }

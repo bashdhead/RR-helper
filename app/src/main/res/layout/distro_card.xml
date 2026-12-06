@@ -48,7 +48,7 @@
             <com.google.android.material.button.MaterialButton android:id="@+id/installed_export"
                 style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:minHeight="56dp" android:maxLines="3" android:textSize="13sp" android:text="@string/mount_distro_root" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+            <TextView android:id="@+id/installed_delete_heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:text="@string/delete_section" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
             <com.google.android.material.button.MaterialButton android:id="@+id/installed_delete"
                 style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"

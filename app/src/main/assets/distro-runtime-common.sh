@@ -4,7 +4,7 @@ RUNTIME_FILES=$("$BB" dirname "$0")
 distro_resolve() {
     id=$1
     distro_safe_id "$id" || fail 'Invalid Linux installation identity.'
-    legacy=0; volume=0; REG=; ROOTFS=; MOUNT_BASE=; REQUEST=; UUID=
+    legacy=0; volume=0; REG=; ROOTFS=; MOUNT_BASE=; REQUEST=; UUID=;IMAGE_OFFSET=0;IMAGE_SIZE=0
     if [ -f "/data/local/.rr-helper-existing/$id/config" ]; then
         legacy=1; REG=/data/local/.rr-helper-existing/$id
     elif [ -f "/data/local/.rr-helper-partitions/$id/config" ]; then

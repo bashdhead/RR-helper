@@ -13,7 +13,7 @@ FILES=$("$BB" dirname "$0")
 . "$FILES/distro-partition-common.sh"
 id=${registry##*/}; distro_safe_id "$id" || exit 2
 [ ! -L "$registry" ] && [ -f "$registry/config" ] && [ ! -L "$registry/config" ] || exit 2
-ROOTFS=; REQUEST=; UUID=; MOUNT_BASE=; FAMILY=; CATALOG=; NAME_B64=; NUMBER=1
+ROOTFS=; REQUEST=; UUID=; MOUNT_BASE=; FAMILY=; CATALOG=; NAME_B64=; NUMBER=1;IMAGE_OFFSET=0;IMAGE_SIZE=0
 . "$registry/config"
 [ "$existing" != 0 ] || ROOTFS=$MOUNT_BASE/$id
 distro_safe_root "$ROOTFS" || exit 2
@@ -49,4 +49,5 @@ distro_emit running "$running"; distro_emit mounted "$mounted"
 if [ -n "$REQUEST" ]; then
     distro_emit request "$PART_REQUEST"; distro_emit device "$PART_DEVICE"; distro_emit deviceId "$PART_DEVICE_ID"
     distro_emit partitionLabel "$PART_LABEL"; distro_emit filesystem "$PART_FS"; distro_emit uuid "$PART_UUID"
+    distro_emit imageOffset "$IMAGE_OFFSET";distro_emit imageBytes "$IMAGE_SIZE"
 fi

@@ -31,6 +31,13 @@ final class DistroShortcuts {
             case "debian": return R.drawable.ic_debian;
             case "kali": return R.drawable.ic_kali;
             case "alpine": return R.drawable.ic_alpine;
+            case "backbox": return R.drawable.ic_backbox;
+            case "centos": return R.drawable.ic_centos;
+            case "fedora": return R.drawable.ic_fedora;
+            case "parrot": return R.drawable.ic_parrot;
+            case "void": return R.drawable.ic_void;
+            case "opensuse": case "opensuse-leap": case "opensuse-tumbleweed": return R.drawable.ic_opensuse;
+            case "postmarketos": case "pmos": case "nura": return R.drawable.ic_postmarketos;
             default: return R.drawable.ic_linux;
         }
     }
@@ -82,13 +89,7 @@ final class DistroShortcuts {
             token = UUID.randomUUID().toString();
             preferences.edit().putString(tokenKey(variant.id), token).apply();
         }
-        Intent launch = new Intent(activity, ChrootShortcutActivity.class).setAction(Intent.ACTION_VIEW)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(DistroInstallWorker.ID, variant.id).putExtra(TOKEN, token);
-        ShortcutInfoCompat shortcut = new ShortcutInfoCompat.Builder(activity, "rr-chroot-" + variant.id)
-                .setShortLabel(shortLabel(variant)).setLongLabel(variant.label)
-                .setActivity(new ComponentName(activity, Mainactivity.class))
-                .setIcon(icon(activity, variant)).setIntent(launch).build();
+        ShortcutInfoCompat shortcut=shortcut(activity,variant,token);
         try {
             ShortcutManagerCompat.updateShortcuts(activity, Collections.singletonList(shortcut));
             boolean requested = ShortcutManagerCompat.requestPinShortcut(activity, shortcut, null);
@@ -96,5 +97,33 @@ final class DistroShortcuts {
         } catch (RuntimeException error) {
             Toast.makeText(activity, R.string.shortcut_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private static ShortcutInfoCompat shortcut(Context context,DistroCatalog.Variant variant,String token) {
+        Intent launch = new Intent(context, ChrootShortcutActivity.class).setAction(Intent.ACTION_VIEW)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putExtra(DistroInstallWorker.ID, variant.id).putExtra(TOKEN, token);
+        return new ShortcutInfoCompat.Builder(context, "rr-chroot-" + variant.id)
+                .setShortLabel(shortLabel(variant)).setLongLabel(variant.label)
+                .setActivity(new ComponentName(context, Mainactivity.class))
+                .setIcon(icon(context, variant)).setIntent(launch).build();
+    }
+
+    static void refreshArtwork(Context context,java.util.List<DistroInventory.Entry> entries) {
+        SharedPreferences preferences=PreferenceManager.getDefaultSharedPreferences(context);
+        if(preferences.getBoolean("rr-distro-shortcut-artwork-v2",false))return;
+        try {
+            java.util.Set<String> present=new java.util.HashSet<>();
+            for(ShortcutInfoCompat saved:ShortcutManagerCompat.getShortcuts(context,
+                    ShortcutManagerCompat.FLAG_MATCH_PINNED|ShortcutManagerCompat.FLAG_MATCH_DYNAMIC))present.add(saved.getId());
+            java.util.List<ShortcutInfoCompat> updates=new java.util.ArrayList<>();
+            for(DistroInventory.Entry entry:entries) {
+                if(entry.variant==null || !present.contains("rr-chroot-"+entry.variant.id))continue;
+                String token=preferences.getString(tokenKey(entry.variant.id),null);
+                if(token!=null)updates.add(shortcut(context,entry.variant,token));
+            }
+            if(updates.isEmpty() || ShortcutManagerCompat.updateShortcuts(context,updates))
+                preferences.edit().putBoolean("rr-distro-shortcut-artwork-v2",true).apply();
+        } catch(RuntimeException ignored) { /* Retry on the next inventory refresh. */ }
     }
 }

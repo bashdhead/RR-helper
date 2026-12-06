@@ -28,6 +28,7 @@ emit_status() {
 emit_partition() {
     emit request "$PART_REQUEST"; emit device "$PART_DEVICE"; emit deviceId "$PART_DEVICE_ID"
     emit partitionLabel "$PART_LABEL"; emit filesystem "$PART_FS"; emit uuid "$PART_UUID"
+    emit imageOffset "${IMAGE_OFFSET:-0}";emit imageBytes "${IMAGE_SIZE:-0}"
 }
 for local_root in /data/local/* /data/local/*/*; do
     [ -d "$local_root" ] && [ ! -L "$local_root" ] || continue
@@ -63,6 +64,15 @@ for local_root in /data/local/* /data/local/*/*; do
             if [ -n "$root_device" ] && (partition_resolve_device "$root_device") >/dev/null 2>&1; then
                 partition_resolve_device "$root_device"
                 if partition_root_at "$ROOTFS" && filesystem_read "$root_device"; then emit_partition;fi
+            elif [ -f "/data/local/.rr-helper-existing/$id/config" ] && [ ! -L "/data/local/.rr-helper-existing/$id/config" ]; then
+                # An exported image root can be visible in Android's namespace.
+                # Recover its parent partition/range rather than treating the
+                # temporary loop device as an unbacked directory installation.
+                . "/data/local/.rr-helper-existing/$id/config"
+                if [ "$ROOTFS" = "$local_root" ] && [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+                    partition_resolve "$REQUEST"
+                    [ "$PART_UUID" != "$UUID" ] || emit_partition
+                fi
             fi
         fi
     )

@@ -112,6 +112,18 @@ filesystem_read() {
 partition_resolve() {
     partition_resolve_device "$1"
     filesystem_read "$PART_DEVICE" || partition_fail 'Cannot read the partition filesystem. No changes were made.'
+    case "${IMAGE_OFFSET:-0}:${IMAGE_SIZE:-0}" in *[!0-9:]*|:*|*:) partition_fail 'Invalid inner filesystem range.' ;; esac
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        [ -n "$FS_LAYOUT" ] && [ "${IMAGE_SIZE:-0}" != 0 ] || partition_fail 'The selected partition image changed.'
+        p_inner=1;p_match=0;p_count=$(filesystem_value PARTS)
+        while [ "$p_inner" -le "${p_count:-0}" ]; do
+            if [ "$(filesystem_value "part$p_inner.OFFSET")" = "$IMAGE_OFFSET" ] && [ "$(filesystem_value "part$p_inner.SIZE")" = "$IMAGE_SIZE" ]; then
+                PART_FS=$(filesystem_value "part$p_inner.TYPE");PART_UUID=$(filesystem_value "part$p_inner.UUID");p_match=1;break
+            fi
+            p_inner=$((p_inner+1))
+        done
+        [ "$p_match" = 1 ] || partition_fail 'The inner filesystem moved or changed size. Refresh Distros before opening it.'
+    elif [ "${IMAGE_SIZE:-0}" != 0 ]; then partition_fail 'Invalid inner filesystem range.';fi
     # Older registries may not yet have the native probe alongside their launcher.
     if [ -z "$PART_UUID" ] && [ -z "$FS_LAYOUT" ]; then
         p_blkid=$("$BB" blkid "$PART_DEVICE" 2>/dev/null)
@@ -156,6 +168,10 @@ partition_managed_only() {
 # SUSFS kernels may omit root-created mounts from mountinfo. For ext filesystems,
 # verify the mounted filesystem's device and root inode before attempting a mount.
 partition_root_at() {
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        "$FILES/filesystem-probe" --image-device "$PART_DEVICE" "$IMAGE_OFFSET" "$IMAGE_SIZE" "$1" >/dev/null 2>&1
+        return
+    fi
     p_root_major=${PART_DEVICE_ID%:*}; p_root_minor=${PART_DEVICE_ID#*:}
     case "$p_root_major:$p_root_minor" in *[!0-9:]*|:*) return 1 ;; esac
     p_root_device=$(( (p_root_major << 8) | (p_root_minor & 255) | ((p_root_minor & ~255) << 12) ))
@@ -171,6 +187,20 @@ partition_existing_mount() {
         [ ! -L "$p_parent" ] || partition_fail 'A Linux mount folder is a symbolic link.'
         p_parent=${p_parent%/*}
     done
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        if partition_root_at "$p_target"; then
+            if [ "$p_mode" = ro ]; then
+                "$BB" mount --bind "$p_target" "$p_target" && "$BB" mount -o remount,bind,ro "$p_target" "$p_target" || partition_fail 'Could not isolate the inner filesystem inspection.'
+                PART_MOUNT_OWNED=1
+            else PART_MOUNT_OWNED=0;fi
+            return
+        fi
+        "$BB" mkdir -p "$p_target" || partition_fail 'Cannot create the inner filesystem mount folder.'
+        partition_empty "$p_target" || partition_fail 'The inner filesystem mount folder is occupied.'
+        if [ "$p_mode" = ro ] && partition_bind_existing "$p_target"; then PART_MOUNT_OWNED=1;return;fi
+        "$FILES/filesystem-probe" --image-mount "$PART_DEVICE" "$IMAGE_OFFSET" "$IMAGE_SIZE" "$p_target" "$PART_FS" "$p_mode" >/dev/null || partition_fail 'Could not mount the inner Linux root filesystem on this Android kernel.'
+        PART_MOUNT_OWNED=1;return
+    fi
     p_at_mount=$("$BB" awk -v p="$p_target" '$5==p {print $3}' /proc/self/mountinfo | "$BB" sort -u)
     if partition_root_at "$p_target"; then p_at_mount=$PART_DEVICE_ID; fi
     if [ -n "$p_at_mount" ]; then
@@ -230,14 +260,19 @@ partition_mount() {
 }
 partition_bind_existing() {
     p_bind_target=$1
+    p_bind_device=$PART_DEVICE_ID
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        p_loop=$("$FILES/filesystem-probe" --image-loop "$PART_DEVICE" "$IMAGE_OFFSET" "$IMAGE_SIZE") || return 1
+        p_bind_device=$("$BB" cat "$SYS_BLOCK/${p_loop##*/}/dev")
+    fi
     for p_process in /proc/[0-9]*; do
-        p_existing=$("$BB" awk -v d="$PART_DEVICE_ID" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5; exit}' "$p_process/mountinfo" 2>/dev/null)
+        p_existing=$("$BB" awk -v d="$p_bind_device" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5; exit}' "$p_process/mountinfo" 2>/dev/null)
         [ -n "$p_existing" ] || continue
         p_source=$p_process/root$p_existing
         [ -d "$p_source" ] || continue
         if "$BB" mount --bind "$p_source" "$p_bind_target" 2>/dev/null; then
             p_verified=$("$BB" awk -v p="$p_bind_target" '$5==p && $4=="/" {print $3}' /proc/self/mountinfo)
-            if [ "$p_verified" = "$PART_DEVICE_ID" ] && "$BB" mount -o remount,bind,ro "$p_bind_target" "$p_bind_target"; then return 0; fi
+            if [ "$p_verified" = "$p_bind_device" ] && "$BB" mount -o remount,bind,ro "$p_bind_target" "$p_bind_target"; then return 0; fi
             "$BB" umount "$p_bind_target" || partition_fail 'Could not release an unverified inspection mount.'
         fi
     done
@@ -245,9 +280,14 @@ partition_bind_existing() {
 }
 partition_namespace_pid() {
     PART_NS_PID=
+    p_ns_device=$PART_DEVICE_ID
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        p_loop=$("$FILES/filesystem-probe" --image-loop "$PART_DEVICE" "$IMAGE_OFFSET" "$IMAGE_SIZE") || return 1
+        p_ns_device=$("$BB" cat "$SYS_BLOCK/${p_loop##*/}/dev")
+    fi
     for p_namespace in /proc/[0-9]*; do
         [ "${p_namespace##*/}" != "$$" ] || continue
-        p_namespace_mount=$("$BB" awk -v d="$PART_DEVICE_ID" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5; exit}' "$p_namespace/mountinfo" 2>/dev/null)
+        p_namespace_mount=$("$BB" awk -v d="$p_ns_device" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5; exit}' "$p_namespace/mountinfo" 2>/dev/null)
         [ -n "$p_namespace_mount" ] || continue
         [ "$("$BB" readlink "$p_namespace/root" 2>/dev/null)" = / ] || continue
         [ -d "$p_namespace/root$p_namespace_mount" ] || continue

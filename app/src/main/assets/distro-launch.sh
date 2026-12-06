@@ -64,9 +64,11 @@ fi
 session=$SESSIONS/$id/$$.session
 start=$("$BB" awk '{print $22}' /proc/$$/stat)
 printf '%s\n' "$start" > "$session" || exit 2
-mounted=
+mounted=;pmos_script=;pmos_resolver=
 cleanup() {
     for target in $mounted; do "$BB" umount "$target" 2>/dev/null || "$BB" umount -l "$target" 2>/dev/null || true; done
+    [ -z "$pmos_script" ] || "$BB" rm -f "$pmos_script"
+    [ -z "$pmos_resolver" ] || "$BB" rm -f "$pmos_resolver"
     "$BB" rm -f "$session"
 }
 trap cleanup EXIT
@@ -85,6 +87,23 @@ bind /dev "$ROOTFS/dev"
 bind /dev/pts "$ROOTFS/dev/pts"
 bind /proc "$ROOTFS/proc"
 bind /sys "$ROOTFS/sys"
+case "$existing:${RR_EXISTING_FAMILY-}" in
+    1:postmarketos|1:pmos|1:nura)
+        [ ! -L "$ROOTFS/run" ] || exit 2
+        "$BB" mkdir -p "$ROOTFS/run" || exit 2
+        "$BB" mount -t tmpfs -o mode=755,nosuid,nodev tmpfs "$ROOTFS/run" || exit 2
+        mounted="$ROOTFS/run $mounted"
+        pmos_script=$ROOTFS/.rr-helper-pmos-prepare-$$
+        "$BB" cp "$("$BB" dirname "$0")/pmos.sh" "$pmos_script" || exit 2
+        pmos_dns=$("$BB" chroot "$ROOTFS" /bin/sh "/${pmos_script##*/}") || exit 2
+        case "$pmos_dns" in /run/*|/etc/resolv.conf) ;; *) exit 2 ;; esac
+        case "$pmos_dns" in *..*|*[!A-Za-z0-9_./-]*) exit 2 ;; esac
+        pmos_resolver=$ROOTFS/.rr-helper-resolv-$$
+        printf 'nameserver 8.8.8.8\nnameserver 1.1.1.1\n' > "$pmos_resolver" || exit 2
+        "$BB" mount --bind "$pmos_resolver" "$ROOTFS$pmos_dns" || exit 2
+        mounted="$ROOTFS$pmos_dns $mounted"
+        "$BB" mount -o remount,bind,ro "$ROOTFS$pmos_dns" "$ROOTFS$pmos_dns" || exit 2 ;;
+esac
 user_id=0
 if [ "$existing" = 1 ]; then user_id=$RR_EXISTING_USER; fi
 if [ -f "$ROOTFS/.rr-helper-user" ]; then user_id=$("$BB" cat "$ROOTFS/.rr-helper-user"); fi

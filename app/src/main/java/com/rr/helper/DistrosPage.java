@@ -185,6 +185,10 @@ final class DistrosPage {
                 load(activity);
             }));
             for (MaterialButton button : controls) button.setEnabled(entry.available);
+            if (entry.variant.partition!=null && entry.variant.partition.imageOffset>0) {
+                delete.setVisibility(View.GONE);
+                card.findViewById(R.id.installed_delete_heading).setVisibility(View.GONE);
+            }
             DesktopUi.bind(activity,card,entry);
             launch.setOnClickListener(view -> activity.launchDistro(entry.variant));
             shortcut.setOnClickListener(view -> DistroShortcuts.add(activity,entry.variant));
