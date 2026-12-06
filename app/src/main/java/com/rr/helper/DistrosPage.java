@@ -28,7 +28,7 @@ import java.util.List;
 
 final class DistrosPage {
     private static final class LoadState {
-        int generation; boolean loading; String rendered;
+        int generation; boolean loading, scanned; String rendered;
         SharedPreferences.OnSharedPreferenceChangeListener listener;
     }
     static void load(Mainactivity activity) { load(activity,false); }
@@ -41,7 +41,7 @@ final class DistrosPage {
         activity.findViewById(R.id.distros_refresh).setOnClickListener(view -> load(activity,true));
         activity.findViewById(R.id.distros_install).setOnClickListener(view -> activity.startActivity(new Intent(activity,LinuxInstallerActivity.class)));
         List<DistroInventory.Entry> cached=DistroInventory.cached(activity);
-        if(!refresh && cached!=null) { render(activity,list,status,state,cached);return; }
+        if(!refresh && cached!=null) { render(activity,list,status,state,cached);if(state.scanned||state.loading)return; }
         if(state.loading)return;
         state.loading=true;int generation=++state.generation;
         activity.findViewById(R.id.distros_refresh).setEnabled(false);
@@ -53,7 +53,7 @@ final class DistrosPage {
             List<DistroInventory.Entry> result=entries;String error=failure;
             activity.runOnUiThread(() -> {
                 if(activity.isFinishing() || activity.isDestroyed() || list.getTag()!=state || generation!=state.generation)return;
-                state.loading=false;activity.findViewById(R.id.distros_refresh).setEnabled(true);
+                state.loading=false;state.scanned=true;activity.findViewById(R.id.distros_refresh).setEnabled(true);
                 if(error!=null) { status.setText(error);return; }
                 render(activity,list,status,state,result);
             });
@@ -146,14 +146,19 @@ final class DistrosPage {
 
     private static void add(Mainactivity activity,LinearLayout list,DistroInventory.Entry entry) {
         MaterialCardView card=(MaterialCardView)activity.getLayoutInflater().inflate(R.layout.distro_card,list,false);
-        card.setTag(entry.variant==null?"windows":entry.variant.id);
-        ((ImageView)card.findViewById(R.id.installed_logo)).setImageResource(entry.windows?R.drawable.ic_windows:DistroShortcuts.logo(entry.variant.family));
+        card.setTag(entry.variant==null?entry.request:entry.variant.id);
+        ((ImageView)card.findViewById(R.id.installed_logo)).setImageResource(entry.windows?R.drawable.ic_windows:DistroShortcuts.logo(entry.variant==null?"linux":entry.variant.family));
         ((TextView)card.findViewById(R.id.installed_name)).setText(entry.label);
-        ((TextView)card.findViewById(R.id.installed_path)).setText((entry.request.isEmpty()?"":entry.request+"\n")+entry.root);
-        ((TextView)card.findViewById(R.id.installed_kind)).setText(entry.windows?"Windows":activity.getString(entry.variant.partition==null?R.string.installed_local:R.string.installed_partition));
+        String location=entry.request.isEmpty()||entry.request.equals(entry.root)?entry.root:entry.request+"\n"+entry.root;
+        ((TextView)card.findViewById(R.id.installed_path)).setText(location+(entry.filesystem.isEmpty()?"":"\nFilesystem: "+entry.filesystem));
+        ((TextView)card.findViewById(R.id.installed_kind)).setText(entry.windows?"Windows":entry.variant==null?"Linux partition":activity.getString(entry.variant.partition==null?R.string.installed_local:R.string.installed_partition));
         TextView status=card.findViewById(R.id.installed_status);
         status.setText(!entry.available?R.string.installed_unavailable:entry.running?R.string.installed_running:entry.mounted?R.string.installed_mounted:R.string.installed_stopped);
         List<MaterialButton> controls=new ArrayList<>();
+        if (!entry.windows && entry.variant==null) {
+            card.findViewById(R.id.installed_linux_actions).setVisibility(View.GONE);
+            status.setText(entry.detail);list.addView(card);return;
+        }
         if (entry.windows) {
             card.findViewById(R.id.installed_linux_actions).setVisibility(View.GONE);
             MaterialButton mount=card.findViewById(R.id.installed_windows_mount); controls.add(mount);

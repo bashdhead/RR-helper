@@ -49,7 +49,7 @@ final class DistroShortcuts {
             return "Ubuntu " + Character.toUpperCase(codename.charAt(0)) + codename.substring(1);
         }
         if (variant.family.equals("kali")) return variant.catalogId.equals("kali-full") ? "Kali Full" : "Kali Nano";
-        return variant.family.equals("debian") ? "Debian" : "Alpine";
+        return variant.label;
     }
 
     private static IconCompat icon(Context context, DistroCatalog.Variant variant) {

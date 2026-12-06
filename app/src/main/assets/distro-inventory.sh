@@ -10,7 +10,7 @@ FILES=$("$BB" dirname "$0")
 . "$FILES/distro-inspect-common.sh"
 . "$FILES/distro-partition-common.sh"
 process_roots=$(for process in /proc/[0-9]*; do "$BB" readlink "$process/root" 2>/dev/null; done)
-index=0; seen=' '
+index=0; seen=' '; seen_roots=' '
 emit() { distro_emit "system$index.$1" "$2"; }
 emit_status() {
     running=0; mounted=0
@@ -29,10 +29,13 @@ emit_partition() {
     emit request "$PART_REQUEST"; emit device "$PART_DEVICE"; emit deviceId "$PART_DEVICE_ID"
     emit partitionLabel "$PART_LABEL"; emit filesystem "$PART_FS"; emit uuid "$PART_UUID"
 }
-for local_root in /data/local/* /data/local/nhsystem/kalifs; do
+for local_root in /data/local/* /data/local/*/*; do
     [ -d "$local_root" ] && [ ! -L "$local_root" ] || continue
     distro_safe_root "$local_root" || continue
     os=$(distro_os_file "$local_root") || continue
+    identity=$("$BB" stat -c '%d:%i' "$local_root")
+    case "$seen_roots" in *" $identity "*) continue ;; esac
+    seen_roots="$seen_roots$identity "
     family=$(distro_os_value "$os" ID)
     catalog=$(distro_catalog "$local_root" "$family")
     existing=1; id=${local_root##*/}
@@ -50,18 +53,16 @@ for local_root in /data/local/* /data/local/nhsystem/kalifs; do
         emit label "$pretty"
         number=1; [ ! -f "$ROOTFS/.rr-helper-number" ] || number=$("$BB" head -n 1 "$ROOTFS/.rr-helper-number")
         emit number "$number"
+        emit identity "$identity"
+        root_device=$(distro_root_device "$ROOTFS")
+        if [ -n "$root_device" ] && filesystem_read "$root_device"; then emit filesystem "$FS_DESCRIPTION";fi
         emit_status
         if [ "$existing" = 1 ]; then
-            dev=$("$BB" awk -v p="$ROOTFS" '$5==p && $4=="/" {for(i=7;i<=NF;i++) if($i=="-" && $(i+1) ~ /^ext[234]$/) print $3}' /proc/1/mountinfo)
-            if [ -n "$dev" ]; then
-                for alias in /dev/block/by-name/* /dev/block/bootdevice/by-name/*; do
-                    [ -L "$alias" ] || continue
-                    node=$("$BB" readlink -f "$alias"); node=${node##*/}
-                    [ "$("$BB" cat "/sys/class/block/$node/dev" 2>/dev/null)" = "$dev" ] || continue
-                    partition_protected_name "${alias##*/}" && continue
-                    partition_resolve "/dev/block/by-name/${alias##*/}"
-                    emit_partition; break
-                done
+            # A direct filesystem root has a stable backing device even if
+            # SUSFS hides its mountinfo entry or it has no by-name alias.
+            if [ -n "$root_device" ] && (partition_resolve_device "$root_device") >/dev/null 2>&1; then
+                partition_resolve_device "$root_device"
+                if partition_root_at "$ROOTFS" && filesystem_read "$root_device"; then emit_partition;fi
             fi
         fi
     )
@@ -73,16 +74,36 @@ for registry in /data/local/.rr-helper-partitions/* /data/local/.rr-helper-exist
     case "$seen" in *" $id "*) continue ;; esac
     index=$((index+1)); seen="$seen$id "
     output=$(/system/bin/sh "$FILES/distro-inventory-entry.sh" "$registry" 2>/dev/null) || continue
+    entry_identity=$(printf '%s\n' "$output" | "$BB" awk -F '\t' '$1=="identity" {print $2}')
+    [ -z "$entry_identity" ] || seen_roots="$seen_roots$(printf '%s' "$entry_identity" | "$BB" base64 -d) "
     while IFS= read -r line; do
         [ -z "$line" ] || printf 'system%s.%s\n' "$index" "$line"
     done << RR_ENTRY
 $output
 RR_ENTRY
 done
+# Discover unregistered mainline and chroot partitions as well as directories.
+# Every child rechecks protected partition identities before any read-only mount.
+for device in /dev/block/sda[0-9]*; do
+    [ -b "$device" ] || continue
+    node=${device##*/}
+    partition_label=$("$BB" sed -n 's/^PARTNAME=//p' "/sys/class/block/$node/uevent")
+    partition_protected_name "$partition_label" && continue
+    output=$(/system/bin/sh "$FILES/distro-discover-block.sh" "$device" "$seen_roots" 2>/dev/null) || continue
+    entries=$(printf '%s\n' "$output" | "$BB" awk -F '\t' '$1=="count" {print $2}' | "$BB" base64 -d)
+    entry=1
+    while [ "$entry" -le "${entries:-0}" ]; do
+        index=$((index+1))
+        printf '%s\n' "$output" | "$BB" sed -n "s/^entry$entry[.]/system$index./p"
+        entry=$((entry+1))
+    done
+done
+
 for windows in /dev/block/by-name/win /dev/block/by-name/mindows /dev/block/bootdevice/by-name/win /dev/block/bootdevice/by-name/mindows; do
     [ -b "$windows" ] || continue
     index=$((index+1)); emit type windows; emit id windows; emit label Windows; emit root /mnt/Windows; emit request "$windows"; emit available 1
     windows_device=$("$BB" readlink -f "$windows")
+    filesystem_read "$windows_device" && emit filesystem "$FS_DESCRIPTION"
     windows_node=${windows_device##*/}
     windows_dev=$("$BB" cat "/sys/class/block/$windows_node/dev")
     mounted=0

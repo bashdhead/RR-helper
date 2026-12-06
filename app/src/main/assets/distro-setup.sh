@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/.rr-installer-bin
 export LC_ALL=C
 family=$1
 mkdir -p /etc /root /tmp /sdcard

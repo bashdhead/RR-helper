@@ -61,7 +61,7 @@ final class DistroDownloads {
             } finally { connection.disconnect(); }
         }
         if (size <= 0) throw new IOException("The server did not provide the archive size. Try again later.");
-        String digest = null;
+        String digest = variant.archiveSha256==null ? null : "sha256:"+variant.archiveSha256;
         if (variant.checksumSource != null) {
             digest = checksum(readText(variant.checksumSource), filename);
             if (digest == null) throw new IOException("The archive's SHA-256 checksum was not found. Try again later.");

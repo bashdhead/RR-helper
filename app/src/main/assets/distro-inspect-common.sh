@@ -4,7 +4,12 @@ distro_safe_id() {
     [ "${#1}" -le 48 ]
 }
 distro_safe_root() {
-    printf '%s\n' "$1" | "$BB" grep -Eq '^/data/local/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$'
+    printf '%s\n' "$1" | "$BB" grep -Eq '^/data/local/[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$' || return 1
+    safe_parent=$1
+    while [ "$safe_parent" != /data/local ]; do
+        [ ! -L "$safe_parent" ] || return 1
+        safe_parent=${safe_parent%/*}
+    done
 }
 # The primary Kali folder deliberately differs from its stable installation ID.
 # Accept only this one alternate managed location, never an arbitrary marker path.
@@ -33,7 +38,7 @@ distro_local_root() {
     printf '%s\n' "$local_root"
 }
 distro_os_value() {
-    "$BB" awk -F= -v key="$2" '$1==key {v=substr($0,index($0,"=")+1); sub(/^"/,"",v); sub(/"$/,"",v); print v; exit}' "$1"
+    "$BB" awk -F= -v key="$2" '$1==key {v=substr($0,index($0,"=")+1); gsub(/^["\047]|["\047]$/,"",v); print v; exit}' "$1"
 }
 distro_os_file() {
     os_root=$1
@@ -53,16 +58,31 @@ distro_catalog() {
     catalog_root=$1; catalog_family=$2
     if [ -f "$catalog_root/.rr-helper-catalog" ] && [ ! -L "$catalog_root/.rr-helper-catalog" ]; then
         catalog_value=$("$BB" head -n 1 "$catalog_root/.rr-helper-catalog")
-        case "$catalog_value" in ubuntu-jammy|ubuntu-noble|ubuntu-questing|ubuntu-resolute|debian|kali-full|kali-nano|alpine) printf '%s\n' "$catalog_value"; return ;; esac
+        case "$catalog_value" in ubuntu-jammy|ubuntu-noble|ubuntu-questing|ubuntu-resolute|debian|kali-full|kali-nano|alpine|backbox|centos-stream|fedora|parrot|void|opensuse-leap|opensuse-tumbleweed) printf '%s\n' "$catalog_value"; return ;; esac
     fi
     case "$catalog_family" in
         ubuntu)
             catalog_os=$(distro_os_file "$catalog_root")
             catalog_code=$(distro_os_value "$catalog_os" VERSION_CODENAME)
-            case "$catalog_code" in jammy|noble|questing|resolute) printf 'ubuntu-%s\n' "$catalog_code" ;; *) echo ubuntu-resolute ;; esac ;;
+            case "$catalog_code" in jammy|noble|questing|resolute) printf 'ubuntu-%s\n' "$catalog_code" ;; *) echo existing-linux ;; esac ;;
         kali) case "${catalog_root##*/}" in *kali-full*) echo kali-full ;; *) echo kali-nano ;; esac ;;
-        alpine|debian) printf '%s\n' "$catalog_family" ;;
+        alpine|debian|fedora|parrot|void|backbox) printf '%s\n' "$catalog_family" ;;
+        centos) echo centos-stream ;;
+        opensuse|opensuse-leap) echo opensuse-leap ;;
+        opensuse-tumbleweed) echo opensuse-tumbleweed ;;
         *) echo existing-linux ;;
     esac
 }
 distro_emit() { printf '%s\t' "$1"; printf '%s' "$2" | "$BB" base64 -w 0; printf '\n'; }
+
+# Associate a local chroot with its backing device, including hidden root mounts.
+distro_root_device() {
+    root_dev=$("$BB" stat -c '%d' "$1" 2>/dev/null) || return 1
+    root_major=$(( (root_dev >> 8) & 4095 ))
+    root_minor=$(( (root_dev & 255) | ((root_dev >> 12) & ~255) ))
+    for root_sys in /sys/class/block/*; do
+        [ "$("$BB" cat "$root_sys/dev" 2>/dev/null)" = "$root_major:$root_minor" ] || continue
+        printf '/dev/block/%s\n' "${root_sys##*/}";return 0
+    done
+    return 1
+}

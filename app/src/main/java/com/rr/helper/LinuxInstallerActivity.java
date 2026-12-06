@@ -176,10 +176,15 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
         choice("Kali Linux", "NetHunter Full · Nano", R.drawable.ic_kali, R.color.outline_blue, () -> variants("kali"));
         choice("Debian", "ARM64 root filesystem", R.drawable.ic_debian, R.color.outline_red, () -> fetch(DistroCatalog.find("debian")));
         choice("Alpine", "3.24.4 · aarch64 minirootfs", R.drawable.ic_alpine, R.color.outline_blue, () -> fetch(DistroCatalog.find("alpine")));
+        for (String id : new String[]{"backbox","centos-stream","fedora","parrot","void"}) {
+            DistroCatalog.Variant variant=DistroCatalog.find(id);
+            choice(variant.label,"AnLinux · ARM64 root filesystem",logo(variant.family),R.color.outline_blue,() -> fetch(variant));
+        }
+        choice("openSUSE","Leap · Tumbleweed · ARM64",R.drawable.ic_linux,R.color.outline_blue,() -> variants("opensuse"));
     }
 
     private void variants(String family) {
-        reset(family, family.equals("ubuntu") ? getString(R.string.choose_ubuntu) : getString(R.string.choose_kali));
+        reset(family, family.equals("ubuntu") ? getString(R.string.choose_ubuntu) : family.equals("kali") ? getString(R.string.choose_kali) : "Choose openSUSE release");
         for (DistroCatalog.Variant variant : DistroCatalog.VARIANTS) {
             if (variant.family.equals(family)) choice(variant.label, family.equals("kali") && partition==null
                             ? "First install: " + DistroCatalog.KALI_DEFAULT_ROOT + " · additional installs: /data/local/<id>" : variant.target(), logo(family),

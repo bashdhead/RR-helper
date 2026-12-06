@@ -67,9 +67,8 @@ for node in $nodes;do
     device_id=$("$BB" cat "$sys/dev");sectors=$("$BB" cat "$sys/size")
     case "$sectors" in ''|*[!0-9]*)continue;;esac
     size=$("$BB" awk -v sectors="$sectors" 'BEGIN{printf "%.0f",sectors*512}');index=$((index+1))
-    info=$("$BB" timeout 5 "$BB" blkid "$device" 2>/dev/null)
-    format=$(printf '%s\n' "$info" | "$BB" sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
-    [ -n "$format" ] || format=unknown
+    filesystem_read "$device" || FS_DESCRIPTION=unknown
+    format=$FS_DESCRIPTION
     fs_total=0;used=0;free=0;available=0;error=
     path=
     if [ "$role" = userdata ];then
@@ -99,6 +98,9 @@ for node in $nodes;do
                 ext4|ext3)"$BB" mount -t "$format" -o ro,noload "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 ext2)"$BB" mount -t ext2 -o ro "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 vfat|fat|fat32|msdos)"$BB" mount -t vfat -o ro "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
+                btrfs)"$BB" mount -t btrfs -o ro,nologreplay "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
+                xfs)"$BB" mount -t xfs -o ro,norecovery "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
+                erofs|squashfs)"$BB" mount -t "$format" -o ro "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 f2fs)"$BB" mount -t f2fs -o ro,norecovery "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 ntfs)
                     if "$BB" grep -qw ntfs3 /proc/filesystems && "$BB" mount -t ntfs3 -o ro "$device" "$path" 2>"$WORK/error";then mount_ok=1
@@ -112,7 +114,13 @@ for node in $nodes;do
                 "$BB" umount "$path" || fail 'The temporary read-only inspection mount is still busy.'
                 mounted=${mounted#"$path "}
             fi
-            [ "$available" = 1 ] || error='Free space could not be read without modifying the filesystem.'
+            if [ "$available" != 1 ]; then
+                case "$PART_FS:$FS_LAYOUT" in
+                    crypto_LUKS:*) error='LUKS encrypted volume; unlock it in Linux to read free space.' ;;
+                    *:gpt|*:dos) error='This partition contains a disk image. Its inner filesystems are shown above.' ;;
+                    *) error="Free space is unavailable because this Android kernel could not mount $format read-only." ;;
+                esac
+            fi
         fi
     else error='The mounted userdata filesystem is unavailable.';fi
     partition_emit "partition$index.name" "$label"

@@ -15,7 +15,7 @@ public class DistroCatalogTest {
             assertTrue(variant.target().startsWith("/data/local/"));
             assertNotEquals("/data/local/lix", variant.target());
         }
-        assertEquals(8, paths.size());
+        assertEquals(15, paths.size());
     }
 
     @Test public void ubuntuIncludesAllRequestedReleases() {
@@ -35,6 +35,18 @@ public class DistroCatalogTest {
     @Test public void suppliedDebianAndAlpineSourcesArePreserved() {
         assertEquals("https://github.com/EXALAB/Anlinux-Resources/raw/refs/heads/master/Rootfs/Debian/arm64/debian-rootfs-arm64.tar.xz", DistroCatalog.find("debian").source);
         assertEquals("https://dl-cdn.alpinelinux.org/alpine/v3.24/releases/aarch64/alpine-minirootfs-3.24.4-aarch64.tar.gz", DistroCatalog.find("alpine").source);
+    }
+
+    @Test public void addedAnlinuxArchivesAreArm64AndPinnedToVerifiedContents() {
+        for (String id : new String[]{"backbox","centos-stream","fedora","parrot","void","opensuse-leap","opensuse-tumbleweed"}) {
+            DistroCatalog.Variant base=DistroCatalog.find(id);
+            assertTrue(base.source.startsWith(DistroCatalog.ANLINUX_BASE));
+            assertTrue(base.source.contains("/arm64/"));
+            assertTrue(base.archiveSha256.matches("[a-f0-9]{64}"));
+            DistroCatalog.Variant copy=new DistroCatalog.Variant(base,id+"-1234abcd",base.label,null,2);
+            assertEquals(base.archiveSha256,copy.archiveSha256);
+        }
+        assertNotEquals(DistroCatalog.find("opensuse-leap").source,DistroCatalog.find("opensuse-tumbleweed").source);
     }
 
     @Test public void mainlineCannotEnterChrootInstallerCatalog() {

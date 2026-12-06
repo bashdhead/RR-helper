@@ -15,7 +15,7 @@ final class DistroInstallations {
         } catch (Exception error) { throw new IllegalArgumentException("Could not save the installation target.",error); }
     }
     static JSONObject json(DistroCatalog.Variant variant) throws org.json.JSONException {
-        JSONObject result=new JSONObject().put("catalogId",variant.catalogId).put("id",variant.id).put("label",variant.label)
+        JSONObject result=new JSONObject().put("catalogId",variant.catalogId).put("family",variant.family).put("id",variant.id).put("label",variant.label)
                 .put("legacy",variant.legacy).put("number",variant.number);
         if (variant.partition!=null) result.put("partition",variant.partition.json());
         if (variant.legacy) result.put("existingRoot",variant.existingRoot);
@@ -23,7 +23,7 @@ final class DistroInstallations {
         return result;
     }
     static DistroCatalog.Variant from(JSONObject json) throws org.json.JSONException {
-        DistroCatalog.Variant base=DistroCatalog.find(json.getString("catalogId"));
+        DistroCatalog.Variant base=DistroCatalog.detected(json.getString("catalogId"),json.optString("family",null));
         PartitionTarget partition=json.has("partition")?PartitionTarget.from(json.getJSONObject("partition")):null;
         if (json.optBoolean("legacy")) return DistroCatalog.Variant.existing(base,json.getString("id"),json.optString("label",base.label),
                 json.getString("existingRoot"),partition,json.optInt("number",1));
@@ -38,7 +38,7 @@ final class DistroInstallations {
                 return DistroCatalog.find(id);
             }
             JSONObject json=new JSONObject(value);
-            DistroCatalog.Variant base=DistroCatalog.find(json.getString("catalogId"));
+            DistroCatalog.Variant base=DistroCatalog.detected(json.getString("catalogId"),json.optString("family",null));
             DistroCatalog.Variant result;
             if (json.optBoolean("legacy")) result=DistroCatalog.Variant.existing(base,id,json.optString("label",base.label),
                     json.optString("existingRoot","/data/local/lix"),json.has("partition") ? PartitionTarget.from(json.getJSONObject("partition")) : null,json.optInt("number",1));

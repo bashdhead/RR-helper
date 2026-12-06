@@ -21,37 +21,45 @@ final class DistroInventory {
     static final class Entry {
         final DistroCatalog.Variant variant;
         final boolean windows, available, mounted, running;
-        final String label, root, request;
+        final String label, root, request, filesystem, detail;
         final String sharedFolder;
         final boolean exported;
         Entry(DistroCatalog.Variant variant,boolean available,boolean mounted,boolean running) {
             this(variant,available,mounted,running,false,DistroExports.folder(variant));
         }
         Entry(DistroCatalog.Variant variant,boolean available,boolean mounted,boolean running,boolean exported,String sharedFolder) {
+            this(variant,available,mounted,running,exported,sharedFolder,variant.partition==null?"":variant.partition.filesystem,"");
+        }
+        Entry(DistroCatalog.Variant variant,boolean available,boolean mounted,boolean running,boolean exported,String sharedFolder,String filesystem,String detail) {
             this.variant=variant; windows=false; this.available=available; this.mounted=mounted; this.running=running;
             label=variant.label; root=variant.target(); request=variant.partition==null?"":variant.partition.request;
             this.exported=exported;this.sharedFolder=sharedFolder;
+            this.filesystem=filesystem;this.detail=detail;
         }
         Entry(Map<String,String> values) {
-            variant=null; windows=true; available=true; running=false;
-            mounted="1".equals(values.get("mounted")); label="Windows";
+            variant=null; windows=!"storage".equals(values.get("type")); available=windows; running=false;
+            mounted="1".equals(values.get("mounted")); label=values.getOrDefault("label",windows?"Windows":"Linux partition");
             root=values.getOrDefault("root","/mnt/Windows"); request=values.getOrDefault("request","");
             exported=false;sharedFolder="";
+            filesystem=values.getOrDefault("filesystem","");detail=values.getOrDefault("detail","");
         }
         JSONObject json() throws org.json.JSONException {
             JSONObject value=new JSONObject().put("windows",windows).put("available",available).put("mounted",mounted).put("running",running)
-                    .put("exported",exported).put("sharedFolder",sharedFolder).put("label",label).put("root",root).put("request",request);
+                    .put("exported",exported).put("sharedFolder",sharedFolder).put("label",label).put("root",root).put("request",request)
+                    .put("filesystem",filesystem).put("detail",detail);
             if (variant!=null) value.put("variant",DistroInstallations.json(variant));
             return value;
         }
         static Entry from(JSONObject value) throws org.json.JSONException {
-            if (value.optBoolean("windows")) {
+            if (!value.has("variant")) {
                 Map<String,String> fields=new LinkedHashMap<>();fields.put("root",value.getString("root"));fields.put("request",value.getString("request"));
+                fields.put("type",value.optBoolean("windows")?"windows":"storage");fields.put("label",value.optString("label"));
+                fields.put("filesystem",value.optString("filesystem"));fields.put("detail",value.optString("detail"));
                 fields.put("mounted",value.optBoolean("mounted")?"1":"0");return new Entry(fields);
             }
             DistroCatalog.Variant variant=DistroInstallations.from(value.getJSONObject("variant"));
             return new Entry(variant,value.optBoolean("available"),value.optBoolean("mounted"),value.optBoolean("running"),value.optBoolean("exported"),
-                    value.optString("sharedFolder",DistroExports.folder(variant)));
+                    value.optString("sharedFolder",DistroExports.folder(variant)),value.optString("filesystem",variant.partition==null?"":variant.partition.filesystem),value.optString("detail",""));
         }
     }
 
@@ -84,6 +92,7 @@ final class DistroInventory {
         for(int i=0;i<entries.size();i++) {
             Entry entry=entries.get(i);if(!entry.windows)continue;
             Map<String,String> values=new LinkedHashMap<>();values.put("root",entry.root);values.put("request",entry.request);
+            values.put("filesystem",entry.filesystem);
             values.put("mounted",mounted?"1":"0");entries.set(i,new Entry(values));
         }
         cache(context,entries);
@@ -94,7 +103,7 @@ final class DistroInventory {
             Entry entry=entries.get(i);
             if(entry.variant!=null && entry.variant.id.equals(id))entries.set(i,new Entry(entry.variant,entry.available,
                     mounted==null?entry.mounted:mounted,running==null?entry.running:running,exported==null?entry.exported:exported,
-                    folder==null?entry.sharedFolder:folder));
+                    folder==null?entry.sharedFolder:folder,entry.filesystem,entry.detail));
         }
         cache(context,entries);
     }
@@ -121,11 +130,11 @@ final class DistroInventory {
         List<Entry> entries=new ArrayList<>(); Set<String> seen=new HashSet<>();
         SharedPreferences preferences=PreferenceManager.getDefaultSharedPreferences(context);
         for (Map<String,String> values : records.values()) {
-            if ("windows".equals(values.get("type"))) { entries.add(new Entry(values)); continue; }
+            if ("windows".equals(values.get("type")) || "storage".equals(values.get("type"))) { entries.add(new Entry(values)); continue; }
             if (!"linux".equals(values.get("type"))) continue;
             try {
                 String id=values.get("id");
-                DistroCatalog.Variant base=DistroCatalog.find(values.get("catalog"));
+                DistroCatalog.Variant base=DistroCatalog.detected(values.get("catalog"),values.get("family"));
                 PartitionTarget partition=null;
                 if (values.containsKey("uuid")) partition=new PartitionTarget(values.get("request"),values.get("device"),values.get("deviceId"),
                         values.get("partitionLabel"),values.get("filesystem"),values.get("uuid"));
@@ -151,7 +160,7 @@ final class DistroInventory {
                 seen.add(id);
                 Map<String,String> exported=exports.getOrDefault(id,java.util.Collections.emptyMap());
                 entries.add(new Entry(variant,true,"1".equals(values.get("mounted")),"1".equals(values.get("running")),
-                        "1".equals(exported.get("mounted")),exported.getOrDefault("folder",DistroExports.folder(variant))));
+                        "1".equals(exported.get("mounted")),exported.getOrDefault("folder",DistroExports.folder(variant)),values.getOrDefault("filesystem",""),values.getOrDefault("detail","")));
             } catch (IllegalArgumentException error) { throw new IOException("Could not read an installed Linux identity.",error); }
         }
         for (String key : preferences.getAll().keySet()) {
@@ -183,7 +192,7 @@ final class DistroInventory {
         for (PartitionRepository.Info.Detected found : info.installations) {
             if (found.managed) continue;
             DistroCatalog.Variant base;
-            try { base=DistroCatalog.find(found.catalog); } catch (IllegalArgumentException error) { base=DistroCatalog.find("existing-linux"); }
+            try { base=DistroCatalog.detected(found.catalog,found.family); } catch (IllegalArgumentException error) { base=DistroCatalog.find("existing-linux"); }
             DistroCatalog.Variant variant=DistroCatalog.Variant.existing(base,existingId(found.root),found.label,found.root,info.target);
             DistroActions.prepareExisting(context,variant);
             DistroInstallations.save(context,variant);

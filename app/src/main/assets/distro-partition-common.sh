@@ -30,7 +30,7 @@ partition_system_device() {
     done
     return 1
 }
-partition_resolve() {
+partition_resolve_device() {
     PART_REQUEST=$1
     case "$PART_REQUEST" in
         /dev/block/by-name/*)
@@ -68,7 +68,7 @@ partition_resolve() {
         partition_protected_name "$p_alias_name" && partition_fail "Protected partition $p_alias_name ($PART_DEVICE). This is an Android or boot partition; The Linux installer will not mount, format or install Linux to it."
         [ -n "$PART_LABEL" ] || PART_LABEL=$p_alias_name
     done
-    [ "$p_known" = 1 ] || partition_fail 'The device has no verifiable partition name. It cannot be used safely.'
+    [ "$p_known" = 1 ] || [ "${2-}" = inspect ] || partition_fail 'The device has no verifiable partition name. It cannot be used safely.'
     # Also reject physical backing devices of active Android mounts, including dm layers.
     p_checked_devices=' '
     while read -r p_mount_id p_parent p_dev p_root p_mount p_options p_rest; do
@@ -84,12 +84,47 @@ partition_resolve() {
                 done ;;
         esac
     done < /proc/1/mountinfo
-    p_blkid=$("$BB" blkid "$PART_DEVICE") || partition_fail 'Cannot read the partition filesystem. No changes were made.'
-    PART_FS=$(printf '%s\n' "$p_blkid" | "$BB" sed -n 's/.* TYPE="\([^"]*\)".*/\1/p')
-    PART_UUID=$(printf '%s\n' "$p_blkid" | "$BB" sed -n 's/.* UUID="\([^"]*\)".*/\1/p')
-    [ -n "$PART_FS" ] && [ -n "$PART_UUID" ] || partition_fail 'An existing formatted filesystem is required. Formatting is WIP.'
+}
+# A full libblkid probe also understands Btrfs, LUKS and nested 4K-sector images.
+# Keep its output as data: never evaluate labels or UUIDs as shell statements.
+filesystem_probe() {
+    fs_probe=$FILES/filesystem-probe
+    if [ -f "$fs_probe" ] && [ ! -L "$fs_probe" ]; then
+        "$BB" chmod 700 "$fs_probe" || return 1
+        "$BB" timeout 12 "$fs_probe" "$1"
+    else
+        "$BB" blkid "$1" 2>/dev/null | "$BB" sed -n 's/.* TYPE="\([^" ]*\)".*/TYPE\t\1/p'
+    fi
+}
+filesystem_value() { printf '%s\n' "$FS_PROBE" | "$BB" awk -F '\t' -v key="$1" '$1==key {print $2;exit}'; }
+filesystem_read() {
+    FS_PROBE=$(filesystem_probe "$1") || return 1
+    PART_FS=$(filesystem_value TYPE); PART_UUID=$(filesystem_value UUID)
+    FS_LAYOUT=$(filesystem_value PTTYPE)
+    FS_DESCRIPTION=$PART_FS
+    if [ -n "$FS_LAYOUT" ]; then
+        fs_types=$(printf '%s\n' "$FS_PROBE" | "$BB" awk -F '\t' '$1 ~ /^part[0-9]+\.TYPE$/ && !seen[$2]++ {if(n++)printf ", ";printf "%s",$2}')
+        FS_DESCRIPTION="$FS_LAYOUT disk image"
+        [ -z "$fs_types" ] || FS_DESCRIPTION="$FS_DESCRIPTION ($fs_types)"
+    fi
+    [ -n "$FS_DESCRIPTION" ] || FS_DESCRIPTION=unknown
+}
+partition_resolve() {
+    partition_resolve_device "$1"
+    filesystem_read "$PART_DEVICE" || partition_fail 'Cannot read the partition filesystem. No changes were made.'
+    # Older registries may not yet have the native probe alongside their launcher.
+    if [ -z "$PART_UUID" ] && [ -z "$FS_LAYOUT" ]; then
+        p_blkid=$("$BB" blkid "$PART_DEVICE" 2>/dev/null)
+        PART_UUID=$(printf '%s\n' "$p_blkid" | "$BB" sed -n 's/.* UUID="\([^" ]*\)".*/\1/p')
+    fi
+    [ -n "$PART_FS" ] && [ "$PART_FS" != unknown ] && [ -n "$PART_UUID" ] || partition_fail 'An identifiable Linux filesystem is required. No changes were made.'
     case "$PART_UUID" in *[!A-Za-z0-9-]*) partition_fail 'Invalid filesystem identity.' ;; esac
 }
+partition_linux_filesystem() { case "$1" in ext2|ext3|ext4|btrfs|f2fs|xfs|erofs|squashfs) return 0 ;; *) return 1 ;; esac; }
+partition_readonly_options() {
+    case "$1" in ext4|ext3) echo ro,noload ;; btrfs) echo ro,nologreplay ;; f2fs) echo ro,norecovery ;; xfs) echo ro,norecovery ;; *) echo ro ;; esac
+}
+
 partition_empty() {
     p_directory=$1
     for p_entry in "$p_directory/"* "$p_directory/".[!.]* "$p_directory/"..?*; do
@@ -113,7 +148,7 @@ partition_managed_only() {
         case "$p_entry_id" in part-*[!a-z0-9-]*|'') return 1 ;; part-*) ;; *) return 1 ;; esac
         [ -d "$p_entry" ] && [ ! -L "$p_entry" ] && [ -f "$p_entry/.rr-helper-managed" ] && [ ! -L "$p_entry/.rr-helper-managed" ] || return 1
         p_marker=$("$BB" cat "$p_entry/.rr-helper-managed")
-        case "$p_marker" in "RR_HELPER_DISTRO_V1:$p_entry_id:"ubuntu|"RR_HELPER_DISTRO_V1:$p_entry_id:"debian|"RR_HELPER_DISTRO_V1:$p_entry_id:"kali|"RR_HELPER_DISTRO_V1:$p_entry_id:"alpine) ;; *) return 1 ;; esac
+        case "$p_marker" in "RR_HELPER_DISTRO_V1:$p_entry_id:"ubuntu|"RR_HELPER_DISTRO_V1:$p_entry_id:"debian|"RR_HELPER_DISTRO_V1:$p_entry_id:"kali|"RR_HELPER_DISTRO_V1:$p_entry_id:"alpine|"RR_HELPER_DISTRO_V1:$p_entry_id:"backbox|"RR_HELPER_DISTRO_V1:$p_entry_id:"centos|"RR_HELPER_DISTRO_V1:$p_entry_id:"fedora|"RR_HELPER_DISTRO_V1:$p_entry_id:"parrot|"RR_HELPER_DISTRO_V1:$p_entry_id:"void|"RR_HELPER_DISTRO_V1:$p_entry_id:"opensuse) ;; *) return 1 ;; esac
         p_managed=1
     done
     [ "$p_managed" = 1 ]
@@ -124,11 +159,13 @@ partition_root_at() {
     p_root_major=${PART_DEVICE_ID%:*}; p_root_minor=${PART_DEVICE_ID#*:}
     case "$p_root_major:$p_root_minor" in *[!0-9:]*|:*) return 1 ;; esac
     p_root_device=$(( (p_root_major << 8) | (p_root_minor & 255) | ((p_root_minor & ~255) << 12) ))
-    [ "$("$BB" stat -c '%d:%i' "$1" 2>/dev/null)" = "$p_root_device:2" ]
+    p_root_inode=2
+    case "${PART_FS-}" in btrfs) p_root_inode=256 ;; f2fs) p_root_inode=3 ;; esac
+    [ "$("$BB" stat -c '%d:%i' "$1" 2>/dev/null)" = "$p_root_device:$p_root_inode" ]
 }
 partition_existing_mount() {
     p_target=$1; p_mode=$2
-    printf '%s\n' "$p_target" | "$BB" grep -Eq '^/data/local/[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$' || partition_fail 'Invalid existing Linux mount folder.'
+    printf '%s\n' "$p_target" | "$BB" grep -Eq '^/data/local/[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$' || partition_fail 'Invalid existing Linux mount folder.'
     p_parent=$p_target
     while [ "$p_parent" != /data/local ]; do
         [ ! -L "$p_parent" ] || partition_fail 'A Linux mount folder is a symbolic link.'
@@ -147,10 +184,13 @@ partition_existing_mount() {
     fi
     "$BB" mkdir -p "$p_target" || partition_fail 'Cannot create the existing Linux mount folder.'
     partition_empty "$p_target" || partition_fail 'The unmounted folder contains files and was left untouched.'
-    case "$PART_FS" in ext4|ext3|ext2) ;; *) partition_fail 'Only Linux ext filesystems are supported.' ;; esac
+    partition_linux_filesystem "$PART_FS" || partition_fail 'The filesystem is not a supported Linux filesystem.'
     if [ "$p_mode" = ro ]; then
-        case "$PART_FS" in ext4|ext3) p_options=ro,noload ;; *) p_options=ro ;; esac
-    else p_options=rw; fi
+        p_options=$(partition_readonly_options "$PART_FS")
+    else
+        case "$PART_FS" in erofs|squashfs) partition_fail 'This root filesystem is read-only.' ;; esac
+        p_options=rw
+    fi
     if [ "$p_mode" = ro ] && partition_bind_existing "$p_target"; then
         PART_MOUNT_OWNED=1; return
     fi

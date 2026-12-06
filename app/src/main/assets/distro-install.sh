@@ -127,7 +127,7 @@ id=$1; family=$2; archive_name=$3; cancel_file=$4; user_id=$5; operation=$6
 owner_pid=${13-}; owner_start=${14-}
 case "$owner_pid:$owner_start" in :) ;; *[!0-9:]*|:*|*:) fail 'Invalid installer owner.' ;; esac
 case "$id" in ''|lix|*[!a-z0-9-]*) fail 'Invalid distribution name.' ;; esac
-case "$family" in ubuntu|debian|kali|alpine) ;; *) fail 'Unsupported distribution.' ;; esac
+case "$family" in ubuntu|debian|kali|alpine|backbox|centos|fedora|parrot|void|opensuse) ;; *) fail 'Unsupported distribution.' ;; esac
 case "$archive_name" in ''|.*|*/*|*\\*) fail 'Invalid archive filename.' ;; esac
 case "$user_id" in ''|*[!0-9]*) fail 'Invalid Android user.' ;; esac
 case "$operation" in ''|*[!a-f0-9]*) fail 'Invalid installation ID.' ;; esac
@@ -179,7 +179,7 @@ publish_launchers() {
         partition_label_b64=$(printf '%s' "$PART_LABEL" | "$BB" base64 -w 0)
         printf "REQUEST='%s'\nUUID='%s'\nMOUNT_BASE='%s'\nFAMILY='%s'\nCATALOG='%s'\nNAME_B64='%s'\nNUMBER='%s'\nDEVICE='%s'\nDEVICE_ID='%s'\nFILESYSTEM='%s'\nPARTITION_LABEL_B64='%s'\n" "$PART_REQUEST" "$PART_UUID" "$BASE" "$family" "$catalog" "$label_b64" "$number" "$PART_DEVICE" "$PART_DEVICE_ID" "$PART_FS" "$partition_label_b64" > "$REG/.config-$operation" || exit 2
         "$BB" chmod 600 "$REG/.config-$operation" && "$BB" mv -f "$REG/.config-$operation" "$REG/config" || exit 2
-        for pair in distro-volume-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh distro-prompt.sh:prompt.sh; do
+        for pair in distro-volume-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh filesystem-probe:filesystem-probe distro-prompt.sh:prompt.sh; do
             source=${pair%:*}; destination=${pair#*:}
             "$BB" cp "$FILES/$source" "$REG/.asset-$operation" || exit 2
             "$BB" chmod 700 "$REG/.asset-$operation" && "$BB" mv -f "$REG/.asset-$operation" "$REG/$destination" || exit 2
@@ -231,6 +231,12 @@ if [ "$volume" = 1 ]; then
     partition_empty "$BASE" || partition_managed_only "$BASE" || fail 'The partition contains unmanaged files. Existing files were preserved; use Keep or the Partitioning WIP page.'
 fi
 case "$archive_name" in *.tar.xz) tar_flags=-xJf ;; *.tar.gz) tar_flags=-xzf ;; *) fail 'Unsupported archive format.' ;; esac
+# AnLinux's two openSUSE archives were packed entirely as UID/GID 1000.
+# Extract them as root so setuid tools retain the intended Linux identity.
+tar_owner=--numeric-owner
+case "$family:$catalog:$archive_name" in
+    opensuse:opensuse-leap:openSUSE-Leap-rootfs-arm64.tar.xz|opensuse:opensuse-tumbleweed:openSUSE-Tumbleweed-rootfs-arm64.tar.xz) tar_owner=-o ;;
+esac
 "$BB" mount --make-rprivate / || fail 'Cannot isolate the installation mounts.'
 LOCKS=/data/local/.rr-helper-locks
 [ ! -L "$LOCKS" ] || fail 'Invalid installer lock directory.'
@@ -305,7 +311,7 @@ echo "$operation" > "$STAGE/.rr-stage-owner"
 mounted="$PAYLOAD/.rr-installer-archive $mounted"
 "$BB" mount -o remount,bind,ro "$archive" "$PAYLOAD/.rr-installer-archive" || exit 2
 echo 'Unpacking the root filesystem inside its staging chroot...'
-"$BB" nice -n 10 "$BB" setsid "$BB" chroot "$PAYLOAD" /.rr-installer-bin/busybox tar "$tar_flags" /.rr-installer-archive --numeric-owner \
+"$BB" nice -n 10 "$BB" setsid "$BB" chroot "$PAYLOAD" /.rr-installer-bin/busybox tar "$tar_flags" /.rr-installer-archive "$tar_owner" \
     --exclude='dev/*' --exclude='./dev/*' --exclude='*/dev/*' \
     --exclude='.rr-installer*' --exclude='*/.rr-installer*' \
     --exclude='.rr-helper*' --exclude='*/.rr-helper*' &
@@ -324,6 +330,12 @@ fi
 [ -d "$SELECTED/etc" ] && [ ! -L "$SELECTED" ] || fail 'The archive does not contain a supported Linux root filesystem.'
 case "$("$BB" readlink -f "$SELECTED")" in "$STAGE"/*) ;; *) fail 'Invalid extracted root path.' ;; esac
 cancelled
+# Minimal upstream images may omit awk. Keep the installer helper temporary;
+# the distro's own utilities still take precedence during configuration.
+"$BB" mkdir "$SELECTED/.rr-installer-bin" || exit 2
+"$BB" cp "$BB" "$SELECTED/.rr-installer-bin/busybox" || exit 2
+"$BB" chmod 555 "$SELECTED/.rr-installer-bin/busybox" || exit 2
+"$BB" ln -s busybox "$SELECTED/.rr-installer-bin/awk" || exit 2
 "$BB" cp "$FILES/distro-setup.sh" "$SELECTED/.rr-installer-setup.sh" || exit 2
 for name in dev proc sys; do
     [ ! -L "$SELECTED/$name" ] || fail 'The root filesystem has an invalid mount directory.'
@@ -341,6 +353,7 @@ await_child || fail 'Linux setup failed.'
 child=$!
 await_child || fail 'Linux prompt setup failed.'
 "$BB" rm -f "$SELECTED/.rr-installer-prompt.sh"
+"$BB" rm -rf "$SELECTED/.rr-installer-bin"
 for path in $mounted; do "$BB" umount "$path" || exit 2; done
 mounted=
 cancelled
