@@ -1,0 +1,61 @@
+{
+  "images": [
+    {
+      "file": "backbox.jpg",
+      "bytes": 207094,
+      "sha256": "59017b5bb6df8bedf629b69477b996cff7c11ff705da2a87168553bba4089685",
+      "source": "sources/backbox-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "centos.jpg",
+      "bytes": 270467,
+      "sha256": "0e382498df01a275146e7b0f0a5fdbfcc4b7c1e80e6c06cabcea37e0598c24bf",
+      "source": "sources/centos-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "fedora.jpg",
+      "bytes": 210167,
+      "sha256": "39f2f2ad204fda1e5a3db53c4412a60141da97af53d91e7ca96ed023d220415e",
+      "source": "sources/fedora-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "parrot.jpg",
+      "bytes": 325433,
+      "sha256": "a5b6f2f93cf75821f9359078dee584e3d0a0e62a7f58803e25bdc44a26537adc",
+      "source": "https://github.com/ParrotSec/parrot-wallpapers/blob/master/backgrounds/echo.jpg",
+      "changes": "Upstream Parrot Echo wallpaper, resized to 4K JPEG."
+    },
+    {
+      "file": "void.jpg",
+      "bytes": 187594,
+      "sha256": "fed29b4bbddef8a0a9036dc7012d36a279aef446ba752c4323a7db52b22bf5b8",
+      "source": "sources/void-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "opensuse.jpg",
+      "bytes": 222600,
+      "sha256": "73b81b7c08b8e75673e6d57cdac280f9cc1769309f4ea0afb8ab158e63cef837",
+      "source": "sources/opensuse-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "postmarketos.jpg",
+      "bytes": 204778,
+      "sha256": "147da044ca2e8df49cc39249790cfff6abfeb9d50324ff1cc720d9eba97ee9d4",
+      "source": "sources/postmarketos-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    },
+    {
+      "file": "linux.jpg",
+      "bytes": 244366,
+      "sha256": "fc1ebb0ed675aba61ef21cab9927145868625c6435bb9ec4ca0a7ad173540606",
+      "source": "sources/linux-wallpaper.svg",
+      "changes": "Original RR wallpaper composed with the sourced distro logo."
+    }
+  ],
+  "note": "RR compositions are CC0 apart from the distro marks. Logos retain their upstream terms and trademark ownership. Parrot Echo retains its upstream license."
+}
