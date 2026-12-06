@@ -1,0 +1,243 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        app:title="@string/app_name" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <ScrollView
+            android:id="@+id/main_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="20dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="174dp"
+                    android:gravity="center_vertical"
+                    android:padding="16dp"
+                    android:background="@drawable/device_background">
+
+                    <ImageView
+                        android:id="@+id/device_image"
+                        android:layout_width="90dp"
+                        android:layout_height="144dp"
+                        android:layout_marginEnd="16dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitCenter" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:id="@+id/device_name"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall"
+                            android:textColor="#FFFFFF"
+                            android:textStyle="bold" />
+                        <TextView android:id="@+id/device_model" style="@style/DeviceDetail" />
+                        <TextView android:id="@+id/device_platform" style="@style/DeviceDetail"
+                            android:layout_marginTop="10dp" />
+                        <TextView android:id="@+id/device_kernel" style="@style/DeviceDetail" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <TextView style="@style/SectionTitle" android:text="@string/storage" />
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:strokeColor="?attr/colorSurfaceVariant"
+                    app:strokeWidth="1dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <LinearLayout android:id="@+id/mount" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_mnt"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView android:id="@+id/mount_title" style="@style/ActionText" android:text="@string/mount_title" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/linux_mount" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_mnt"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView android:id="@+id/linux_mount_title" style="@style/ActionText" android:text="@string/linux_mount_title" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <TextView style="@style/SectionTitle" android:text="@string/boot_tools" />
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:strokeColor="?attr/colorSurfaceVariant"
+                    app:strokeWidth="1dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+                        <LinearLayout android:id="@+id/backup" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_disk"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView android:id="@+id/backup_label" style="@style/ActionText" android:text="@string/backup_title" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/uefi" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_uefi"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView android:id="@+id/uefi_title" style="@style/ActionText" android:text="@string/uefi_missing" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/fetch_uefi" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_install"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView style="@style/ActionText" android:text="@string/uefi_fetch" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/fetch_twrp" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_install"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView style="@style/ActionText" android:text="@string/twrp_fetch" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/toolbox" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/toolbox"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView style="@style/ActionText" android:text="@string/toolbox" />
+                        </LinearLayout>
+                        <LinearLayout android:id="@+id/quick" style="@style/ActionRow">
+                            <ImageView
+                                android:layout_width="24dp"
+                                android:layout_height="24dp"
+                                android:layout_marginEnd="14dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_launcher_foreground"
+                                app:tint="?attr/colorPrimary" />
+                            <TextView android:id="@+id/quick_title" style="@style/ActionText" android:text="@string/quick_title" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </ScrollView>
+
+        <ScrollView
+            android:id="@+id/guide_page"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+            <LinearLayout
+                android:id="@+id/guide_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="20dp" />
+        </ScrollView>
+
+        <ScrollView android:id="@+id/installer_page" android:layout_width="match_parent"
+            android:layout_height="match_parent" android:fillViewport="true" android:visibility="gone">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:padding="16dp">
+                <com.google.android.material.card.MaterialCardView android:id="@+id/linux_installer"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginBottom="20dp" android:clickable="true" android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground" app:cardCornerRadius="12dp"
+                    app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="@color/outline_red">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:gravity="center" android:minHeight="200dp" android:padding="24dp">
+                        <ImageView android:layout_width="80dp" android:layout_height="80dp"
+                            android:src="@drawable/ic_linux" android:importantForAccessibility="no" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp" android:text="@string/linux_installer"
+                            android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+                <com.google.android.material.card.MaterialCardView android:id="@+id/windows_installer"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:clickable="true" android:focusable="true" android:foreground="?attr/selectableItemBackground"
+                    app:cardCornerRadius="12dp" app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="@color/outline_blue">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:gravity="center" android:minHeight="200dp" android:padding="24dp">
+                        <ImageView android:layout_width="80dp" android:layout_height="80dp"
+                            android:src="@drawable/ic_windows" android:importantForAccessibility="no" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp" android:text="@string/windows_installer"
+                            android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp" android:text="@string/wip"
+                            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </ScrollView>
+        <include layout="@layout/partitioning_page" />
+        <include layout="@layout/distros_page" />
+    </FrameLayout>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/navigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/pages" app:itemHorizontalTranslationEnabled="false" app:itemTextAppearanceActive="@style/NavigationLabel" app:itemTextAppearanceInactive="@style/NavigationLabel" />
+</LinearLayout>

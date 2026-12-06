@@ -1,0 +1,39 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/partitioning_page" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true" android:visibility="gone">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/flasher_title" android:textAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
+        <TextView android:id="@+id/partitioning_target" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp"
+            android:textAppearance="@style/TextAppearance.Material3.BodyLarge" android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/check_partitions" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/check_partitions" />
+        <TextView android:id="@+id/partition_check_status" android:layout_width="match_parent" android:layout_height="48dp"
+            android:gravity="center_vertical" android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+        <LinearLayout android:id="@+id/partition_check_results" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:text="@string/flasher_images"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/flash_recovery"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:text="@string/flash_recovery" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/flash_custom_boot"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/flash_custom_boot" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="20dp" android:text="@string/flasher_formats"
+            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/format_esp"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:text="@string/format_esp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/format_windows"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/format_windows" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/format_linux"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/format_linux" />
+    </LinearLayout>
+</ScrollView>

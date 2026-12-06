@@ -1,0 +1,20 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:gravity="center_horizontal" android:padding="20dp">
+    <ImageView android:layout_width="56dp" android:layout_height="56dp"
+        android:src="@drawable/ic_windows" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/quick_image" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="18dp" android:gravity="center"
+        android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
+    <TextView android:id="@+id/quick_variant" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="center"
+        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant" />
+    <TextView android:id="@+id/quick_message" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="20dp" android:gravity="center"
+        android:text="@string/quick_description" android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+    <com.google.android.material.progressindicator.LinearProgressIndicator
+        android:id="@+id/quick_progress" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="16dp"
+        android:max="6" android:visibility="gone" />
+</LinearLayout>

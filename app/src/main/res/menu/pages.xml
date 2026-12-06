@@ -1,0 +1,7 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_main" android:title="@string/tab_main" android:icon="@drawable/ic_home" />
+    <item android:id="@+id/nav_guide" android:title="@string/tab_guide" android:icon="@drawable/ic_book" />
+    <item android:id="@+id/nav_installer" android:title="@string/tab_installer" android:icon="@drawable/ic_install" />
+    <item android:id="@+id/nav_distros" android:title="@string/tab_distros" android:icon="@drawable/ic_linux" />
+    <item android:id="@+id/nav_partitioning" android:title="@string/tab_partitioning" android:icon="@drawable/ic_partition" />
+</menu>

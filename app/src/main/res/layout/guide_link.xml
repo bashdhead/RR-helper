@@ -1,0 +1,9 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/ActionRow"
+    android:background="@drawable/blue_outline"
+    android:foreground="?attr/selectableItemBackground"
+    android:layout_marginBottom="8dp"
+    android:textAppearance="@style/TextAppearance.Material3.BodyLarge"
+    android:drawableEnd="@drawable/ic_open_link"
+    android:drawableTint="?attr/colorPrimary"
+    android:drawablePadding="12dp" />

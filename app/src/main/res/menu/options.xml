@@ -1,0 +1,9 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <group android:id="@+id/options_group" android:checkableBehavior="all">
+        <item android:id="@+id/option_auto_mount" android:title="@string/auto_mount_preference"
+            android:checkable="true" app:showAsAction="never" />
+        <item android:id="@+id/option_modem_dump" android:title="@string/modem_quickboot_option"
+            android:checkable="true" app:showAsAction="never" />
+    </group>
+</menu>

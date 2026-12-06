@@ -1,0 +1,61 @@
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:layout_marginBottom="14dp" app:cardCornerRadius="14dp" app:cardElevation="0dp"
+    app:cardBackgroundColor="?attr/colorSurface" app:strokeColor="@color/outline_blue" app:strokeWidth="1dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <ImageView android:id="@+id/installed_logo" android:layout_width="50dp" android:layout_height="50dp"
+                android:layout_marginEnd="14dp" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/installed_name" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:textAppearance="@style/TextAppearance.Material3.TitleMedium" android:textStyle="bold" />
+        </LinearLayout>
+        <TextView android:id="@+id/installed_kind" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="10dp" android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+        <TextView android:id="@+id/installed_path" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textAppearance="@style/TextAppearance.Material3.BodySmall" android:textIsSelectable="true" />
+        <TextView android:id="@+id/installed_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+        <LinearLayout android:id="@+id/installed_linux_actions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_launch"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp" android:text="@string/launch_termux" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_shortcut"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp" android:text="@string/add_home_shortcut" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_shutdown"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp" android:text="@string/shutdown_chroot" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_unmount"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp" android:text="@string/fully_unmount" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_desktop"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp" android:text="Install desktop" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/installed_vnc"
+                    style="@style/DistroAction" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp" android:text="Connect to VNC" />
+            </LinearLayout>
+            <com.google.android.material.button.MaterialButton android:id="@+id/installed_desktop_cancel"
+                style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:visibility="gone" android:text="Cancel install" />
+            <TextView android:visibility="gone" android:id="@+id/installed_desktop_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp" android:textAppearance="@style/TextAppearance.Material3.BodySmall" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/installed_export"
+                style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="56dp" android:maxLines="3" android:textSize="13sp" android:text="@string/mount_distro_root" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="@string/delete_section" android:textAppearance="@style/TextAppearance.Material3.LabelMedium" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/installed_delete"
+                style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/delete_distro" android:textColor="@color/outline_red" app:strokeColor="@color/outline_red" />
+        </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/installed_windows_mount"
+            style="?attr/materialButtonOutlinedStyle" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:visibility="gone" android:text="@string/mount_title" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
