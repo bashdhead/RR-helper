@@ -20,7 +20,7 @@
     <string name="uefi_present">Change UEFI file</string>
     <string name="uefi_missing">Press to pick UEFI</string>
     <string name="uefi_fetch">Fetch latest UEFI</string>
-    <string name="twrp_fetch">Fetch TWRP 3.7.1 (Vayu)</string>
+    <string name="twrp_fetch">Fetch TWRP 3.7.1 + lix (Vayu)</string>
     <string name="twrp_fetching">Downloading TWRP recovery…</string>
     <string name="twrp_download_progress">Downloading TWRP · %1$d%%</string>
     <string name="twrp_saved">TWRP saved to %1$s.</string>

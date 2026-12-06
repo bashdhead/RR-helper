@@ -1,0 +1,11 @@
+{
+  "source_url": "https://github.com/WaLoVayu/POCOX3Pro-Common-Files/releases/download/twrp/twrp-3.7.1_vap.img",
+  "source_sha256": "4a687f5318bb45b05c7cb1d4988fd18e5c91d0e6028bfcff850178f958a182c0",
+  "image": "twrp-3.7.1_vap-lix.img",
+  "image_bytes": 134217728,
+  "sha256": "15ea6d1e6c97ac46ee3e87fc35362660a83e78b7871af74c1c0278f6bc55d668",
+  "changed_ramdisk_entries": [
+    "system/etc/twrp.flags"
+  ],
+  "only_added_line": "/lix           ext4    /dev/block/bootdevice/by-name/lix                         flags=display=\"Linux\";storage"
+}

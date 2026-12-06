@@ -1,0 +1,10 @@
+--- original/system/etc/twrp.flags
++++ patched/system/etc/twrp.flags
+@@ -26,6 +26,7 @@
+ /persist       ext4    /dev/block/bootdevice/by-name/persist                     flags=display="Persist";backup=1;
+ /persist_image emmc    /dev/block/bootdevice/by-name/persist                     flags=display="Persist";flashimg=1
+ /win           ntfs    /dev/block/bootdevice/by-name/win                         flags=display="Windows";storage
++/lix           ext4    /dev/block/bootdevice/by-name/lix                         flags=display="Linux";storage
+ /esp           vfat    /dev/block/bootdevice/by-name/esp                         flags=fsflags=utf8;display="ESP"
+ 
+ # Removable storage

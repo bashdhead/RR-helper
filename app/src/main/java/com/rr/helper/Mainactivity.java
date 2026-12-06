@@ -44,7 +44,10 @@ public class Mainactivity extends AppCompatActivity {
     private int requestedPage = R.id.nav_main;
     private boolean firstResume=true;
     private static final int TERMUX_PERMISSION=210;
-    private static final String VAYU_TWRP_URL = "https://github.com/WaLoVayu/POCOX3Pro-Common-Files/releases/download/twrp/twrp-3.7.1_vap.img";
+    private static final String VAYU_TWRP_FILE = "twrp-3.7.1_vap-lix.img";
+    private static final String VAYU_TWRP_URL = "https://github.com/bashdhead/RR-helper/releases/download/twrp-vayu-lix-3.7.1/" + VAYU_TWRP_FILE;
+    private static final long VAYU_TWRP_BYTES = 134217728L;
+    private static final String VAYU_TWRP_SHA256 = "sha256:15ea6d1e6c97ac46ee3e87fc35362660a83e78b7871af74c1c0278f6bc55d668";
     private DistroCatalog.Variant pendingDistro;
 
 
@@ -398,8 +401,8 @@ public class Mainactivity extends AppCompatActivity {
             int[] lastPercent = {-1};
             try {
                 utils.storagePermissions(getApplicationContext());
-                image = FileDownloads.download(VAYU_TWRP_URL, "twrp-3.7.1_vap.img",
-                        new File("/sdcard/twrp"), 0, null, 256L * 1024 * 1024,
+                image = FileDownloads.obtain(VAYU_TWRP_URL, VAYU_TWRP_FILE,
+                        new File("/sdcard/twrp"), VAYU_TWRP_BYTES, VAYU_TWRP_SHA256, VAYU_TWRP_BYTES,
                         (bytes, total) -> {
                             if (total <= 0) return;
                             int percent = (int) (bytes * 100 / total);

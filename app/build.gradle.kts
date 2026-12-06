@@ -16,8 +16,8 @@ android {
         applicationId = "com.rr.helper"
         minSdk = 24
         targetSdk = 34
-        versionCode = 36
-        versionName = "1.10.7"
+        versionCode = 37
+        versionName = "1.10.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
