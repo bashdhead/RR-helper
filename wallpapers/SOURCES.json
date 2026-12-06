@@ -1,0 +1,74 @@
+{
+  "downloaded_or_prepared": "2026-12-06",
+  "assets": [
+    {
+      "file": "ubuntu-jammy.jpg",
+      "source": "https://git.launchpad.net/ubuntu/+source/ubuntu-wallpapers/plain/warty-final-ubuntu.png?h=applied/ubuntu/jammy",
+      "original_sha256": "59b434140dbfb3e1c38fa64df70210b2bfcd536d534fe72c3ffe59eb121f37ec",
+      "bundled_sha256": "f8fa7b2ed286f15901646e831e4e56ac858c295dce8f5e9fedbf3e46e0209340",
+      "bytes": 225102,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    },
+    {
+      "file": "ubuntu-noble.jpg",
+      "source": "https://git.launchpad.net/ubuntu/+source/ubuntu-wallpapers/plain/warty-final-ubuntu.png?h=applied/ubuntu/noble",
+      "original_sha256": "d4ec18b5b798cf2a9b85dbce5f75db643ab31eec536331ea6b04d394d433890d",
+      "bundled_sha256": "d4d9c12463f74344c598e747dff594fe4a45c4f3fa036d0cdfbf9c7848a127c9",
+      "bytes": 139099,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    },
+    {
+      "file": "ubuntu-questing.jpg",
+      "source": "https://git.launchpad.net/ubuntu/+source/ubuntu-wallpapers/plain/warty-final-ubuntu.png?h=applied/ubuntu/questing",
+      "original_sha256": "09fe71900dd9612c7ecca4224c87b14b524ce30947d1f339388113debf3d6475",
+      "bundled_sha256": "c4b696ea520ac98bafeedbacbeef9f9ca18646b9b7c08eb59ac5757b328a5035",
+      "bytes": 204467,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    },
+    {
+      "file": "ubuntu-resolute.jpg",
+      "source": "https://ports.ubuntu.com/pool/main/u/ubuntu-wallpapers/ubuntu-wallpapers_26.04.2_all.deb",
+      "original_sha256": "b9c407a19963ea7274291d2bf57601962291f4b5339222d877b5921deec0932d",
+      "bundled_sha256": "cea76737ed645975d95f2378c6e02557adc30ba78c813978277b0e8221a6aa88",
+      "bytes": 223759,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    },
+    {
+      "file": "kali.jpg",
+      "source": "https://gitlab.com/kalilinux/packages/kali-wallpapers/-/raw/kali/master/2026/backgrounds/kali/kali-cubes-16x9.jpg",
+      "original_sha256": "edb96853b593762e036285f32e3fcabe2ecbeef9b06aea58d3726c66df9d22fd",
+      "bundled_sha256": "edb96853b593762e036285f32e3fcabe2ecbeef9b06aea58d3726c66df9d22fd",
+      "bytes": 790287,
+      "dimensions": "3840x2160",
+      "changes": "Unmodified"
+    },
+    {
+      "file": "debian.jpg",
+      "source": "https://deb.debian.org/debian/pool/main/d/desktop-base/desktop-base_13.0.4_all.deb",
+      "original_sha256": "f39dbe2d0c9f3931ccc148d82767736394c1eb92518166ce24293e83e7686b05",
+      "bundled_sha256": "d427f608825de947ee0b566528cd6241632ff29f359175c6fc4d798228653ac6",
+      "bytes": 116845,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    },
+    {
+      "file": "alpine.jpg",
+      "source": "Original RR artwork; vector source is included as SOURCE-alpine.svg.",
+      "original_sha256": "5f70a525032317c53291fabd633cdc9548e5991a7ef2f35627a268911012de3f",
+      "bundled_sha256": "36096f528ef58e5561dfe10a4f187e86d953d637ebffbb1f8ba41e6dd20952fa",
+      "bytes": 175138,
+      "dimensions": "3840x2160",
+      "changes": "Rasterized/re-encoded as a 4K JPEG for desktop compatibility."
+    }
+  ],
+  "licenses": {
+    "ubuntu": "See LICENSE-Ubuntu-copyright.txt and LICENSE-Ubuntu-Resolute-copyright.txt. Original Canonical/Ubuntu artwork, CC BY-SA as specified in the upstream copyright notices. JPEG conversion only.",
+    "kali": "GPL-3.0-or-later; Offensive Security/Kali Linux. Unmodified Kali Cubes 2026 wallpaper.",
+    "debian": "GPL-2.0-or-later; Ceratopsian by Elise Couper, 2024. Vector source included.",
+    "alpine": "Original RR Alpine mountain wallpaper; CC0-1.0. Vector source included."
+  }
+}

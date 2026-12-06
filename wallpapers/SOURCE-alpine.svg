@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#061c35"/><stop offset="1" stop-color="#17618a"/></linearGradient><linearGradient id="snow" x2="1" y2="1"><stop stop-color="#f1faff"/><stop offset="1" stop-color="#90d2ed"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H3840V2160H0Z"/>
+<circle cx="2910" cy="500" r="175" fill="#d6f0ff" opacity=".7"/>
+<path fill="#27698a" d="M0 1440L480 980 930 1320 1540 710 2040 1240 2450 890 3100 1410 3520 1010 3840 1330V2160H0Z"/>
+<path fill="#0c3854" d="M0 1740L900 800 1730 1700 2470 1010 3440 1830 3840 1470V2160H0Z"/>
+<path fill="url(#snow)" d="M900 800L1200 1125 1070 1080 986 1180 885 1000 760 1140 634 1080Z M2470 1010L2730 1230 2570 1190 2490 1290 2400 1160 2260 1235Z M1540 710L1780 965 1640 925 1550 1040 1445 895 1315 945Z"/>
+<path fill="#07253b" d="M0 1980L560 1710 1170 1960 1850 1530 2570 1990 3180 1660 3840 2000V2160H0Z"/>
+<text x="1920" y="480" text-anchor="middle" fill="#f5fbff" font-family="DejaVu Sans,sans-serif" font-size="148" font-weight="300" letter-spacing="17">alpine</text>
+<text x="1920" y="555" text-anchor="middle" fill="#b5d9ea" font-family="DejaVu Sans,sans-serif" font-size="31" letter-spacing="10">LINUX</text>
+</svg>
