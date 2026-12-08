@@ -68,6 +68,23 @@ scan_root() {
         found=$((found+1));identified=$((identified+1))
     done
 }
+known_filesystem_root() {
+    # A registered root may be mounted only in its launcher's namespace.
+    # If a later bind fails, do not also report that verified root as an
+    # unreadable volume. Match the device (and exact image range) plus the
+    # filesystem root inode, not merely a label or an on-disk UUID.
+    known_device=$PART_DEVICE_ID
+    if [ "${IMAGE_OFFSET:-0}" != 0 ]; then
+        known_mapping=$("$FILES/filesystem-probe" --image-loop "$PART_DEVICE" "$IMAGE_OFFSET" "$IMAGE_SIZE") || return 1
+        known_device=$("$BB" cat "$SYS_BLOCK/${known_mapping##*/}/dev") || return 1
+    fi
+    known_major=${known_device%:*}; known_minor=${known_device#*:}
+    case "$known_major:$known_minor" in *[!0-9:]*|:*|*:) return 1 ;; esac
+    known_dev=$(( (known_major << 8) | (known_minor & 255) | ((known_minor & ~255) << 12) ))
+    known_inode=2
+    case "$PART_FS" in btrfs) known_inode=256 ;; f2fs) known_inode=3 ;; esac
+    case "$skip_roots" in *" $known_dev:$known_inode "*) return 0 ;; *) return 1 ;; esac
+}
 local_seen=' '
 if [ -z "$FS_LAYOUT" ]; then
     case "$PART_FS" in
@@ -82,6 +99,18 @@ if [ -z "$FS_LAYOUT" ]; then
                     # Reuse an existing root mount when it is visible; otherwise
                     # use the UUID-based mount path understood by the launchers.
                     mount_base=$("$BB" awk -v d="$PART_DEVICE_ID" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5;exit}' /proc/1/mountinfo)
+                    # A registered legacy lix root keeps its original path even
+                    # before it is mounted globally. Creating a UUID mount below
+                    # /data/local/lix leaves metadata that blocks the next launch.
+                    legacy_config=/data/local/.rr-helper-existing/legacy-lix/config
+                    if [ -z "$mount_base" ] && [ -f "$legacy_config" ] && [ ! -L "$legacy_config" ] &&
+                        [ ! -L /data/local/.rr-helper-existing/legacy-lix ] &&
+                        [ "$("$BB" readlink -f /dev/block/by-name/lix)" = "$PART_DEVICE" ] &&
+                        "$BB" grep -Fxq "ROOTFS='/data/local/lix'" "$legacy_config" &&
+                        "$BB" grep -Fxq "MOUNT_BASE='/data/local/lix'" "$legacy_config" &&
+                        "$BB" grep -Fxq "UUID='$PART_UUID'" "$legacy_config"; then
+                        mount_base=/data/local/lix
+                    fi
                     if [ -z "$mount_base" ]; then
                         key=$(printf '%s' "$PART_UUID" | "$BB" sha256sum | "$BB" cut -c 1-12)
                         mount_base=/data/local/lix/rr-partitions/$key
@@ -92,8 +121,10 @@ if [ -z "$FS_LAYOUT" ]; then
                         launch=1;case "$PART_FS" in erofs|squashfs) launch=0 ;; esac
                         scan_root "$mount_base" "$mount_base" "$launch"
                         [ "$found" != 0 ] || storage '' 'The filesystem is readable, but no Linux os-release was found.'
+                    elif known_filesystem_root; then
+                        found=$((found+1))
                     else
-                        storage '' "The $PART_FS filesystem could not be mounted read-only on this Android kernel."
+                        storage '' "The $PART_FS filesystem could not be mounted read-only: $("$BB" tail -c 1600 "$work/mount.log")"
                     fi
                 fi
             else storage '' 'No recognized Linux filesystem signature was found.';fi ;;
@@ -102,7 +133,7 @@ else
     # A postmarketOS flashable rootfs may itself contain a GPT/MBR image.
     # The same bounded, auto-clearing loop mapping is reused by the chroot
     # launcher. Discovery mounts it read-only and saves its exact identity.
-    partitions=$(filesystem_value PARTS)
+    partitions=$(filesystem_value PARTS);mount_errors=
     part=1
     while [ "$part" -le "${partitions:-0}" ]; do
         inner_type=$(filesystem_value "part$part.TYPE");offset=$(filesystem_value "part$part.OFFSET")
@@ -119,13 +150,22 @@ else
                     PART_MOUNT_OWNED=1
                     scan_root "$mount_base" "$mount_base" 1
                     "$BB" umount "$mount_base" || exit 2;PART_MOUNT_OWNED=0
+                elif known_filesystem_root; then
+                    found=$((found+1))
+                else
+                    mount_errors="$mount_errors${mount_errors:+
+}$inner_type (${inner_name:-root}): $("$BB" tail -c 1000 "$work/mount.log")"
                 fi
             fi
+        elif partition_linux_filesystem "$inner_type"; then
+            mount_errors="$mount_errors${mount_errors:+
+}$inner_type (${inner_name:-root}): this Android kernel does not support the filesystem."
         elif [ "$inner_type" = crypto_LUKS ]; then
             storage "Encrypted Linux · ${inner_name:-$PART_LABEL}" 'LUKS encrypted root inside the partition image. Unlock it in Linux to identify the installed distro.'
         fi
         part=$((part+1))
     done
-    [ "$count" != 0 ] || storage '' 'The partition contains a disk image. Its inner filesystems are shown above; this Android kernel could not identify a readable Linux root.'
+    [ "$found" != 0 ] || [ "$count" != 0 ] || storage '' "The partition contains a disk image. No readable Linux root was found.${mount_errors:+
+}$mount_errors"
 fi
 distro_emit count "$count"

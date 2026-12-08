@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <linux/fs.h>
 #include <linux/loop.h>
+#include <linux/dm-ioctl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,7 +65,10 @@ static int image_loop(const struct stat *parent,uint64_t offset,uint64_t size,ch
     DIR *dir=opendir("/sys/class/block"); if (!dir) return -1;
     struct dirent *entry; int found=0;
     while ((entry=readdir(dir))) {
-        if (strncmp(entry->d_name,"loop",4) || !entry->d_name[4]) continue;
+        /* LOOP_GET_STATUS64 also works on loopNpM child partitions, but
+           reports the parent loop's offset. Only accept whole loop nodes. */
+        if (strncmp(entry->d_name,"loop",4) || !entry->d_name[4] ||
+            strspn(entry->d_name+4,"0123456789")!=strlen(entry->d_name+4)) continue;
         char candidate[320]; snprintf(candidate,sizeof(candidate),"/dev/block/%s",entry->d_name);
         int fd=open(candidate,O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
         if (fd<0) continue;
@@ -72,6 +76,76 @@ static int image_loop(const struct stat *parent,uint64_t offset,uint64_t size,ch
         if (match) { if (found++) { closedir(dir); errno=EBUSY;return -1; } snprintf(path,length,"%s",candidate); }
     }
     closedir(dir);return found;
+}
+/* Android's kernel loop worker cannot read block_device-labelled partitions
+   under SELinux. A linear target addresses their sectors directly, without
+   changing the backing partition or its label. Never replace an existing table. */
+struct image_dm {
+    struct dm_ioctl io;
+    char data[1024];
+};
+static void dm_request(struct image_dm *request,const char *name)
+{
+    memset(request,0,sizeof(*request));
+    request->io.version[0]=4;
+    request->io.data_size=sizeof(*request);
+    request->io.data_start=sizeof(struct dm_ioctl);
+    snprintf(request->io.name,sizeof(request->io.name),"%s",name);
+}
+static int dm_control(void)
+{
+    int fd=open("/dev/device-mapper",O_RDWR|O_CLOEXEC|O_NOFOLLOW);
+    if(fd<0)fd=open("/dev/mapper/control",O_RDWR|O_CLOEXEC|O_NOFOLLOW);
+    return fd;
+}
+static int dm_image(int control,const char *name,const struct stat *parent,
+                    uint64_t offset,uint64_t size,char *path,size_t length,int writable)
+{
+    struct image_dm request;dm_request(&request,name);
+    request.io.flags=DM_STATUS_TABLE_FLAG;
+    if(ioctl(control,DM_TABLE_STATUS,&request))return errno==ENXIO || errno==ENODEV?0:-1;
+    struct dm_target_spec *target=(void *)((char *)&request+request.io.data_start);
+    if(request.io.data_start>sizeof(request)-sizeof(*target) || request.io.target_count!=1 ||
+       target->sector_start || target->length!=size/512 || strcmp(target->target_type,"linear")) {
+        errno=ESTALE;return -1;
+    }
+    unsigned int maj,min;uint64_t start;char extra;
+    if(sscanf((char *)(target+1),"%u:%u %"SCNu64" %c",&maj,&min,&start,&extra)!=3 ||
+       makedev(maj,min)!=parent->st_rdev || start!=offset/512) {errno=ESTALE;return -1;}
+    if(writable && (request.io.flags&DM_READONLY_FLAG)) {errno=EROFS;return -1;}
+    snprintf(path,length,"/dev/block/dm-%u",minor((dev_t)request.io.dev));
+    struct stat node;
+    if(lstat(path,&node) || !S_ISBLK(node.st_mode) || node.st_rdev!=(dev_t)request.io.dev) {
+        errno=ENODEV;return -1;
+    }
+    return 1;
+}
+static int dm_remove_image(int control,const char *name,int deferred)
+{
+    struct image_dm request;dm_request(&request,name);
+    if(deferred)request.io.flags=DM_DEFERRED_REMOVE;
+    return ioctl(control,DM_DEV_REMOVE,&request);
+}
+static int dm_create_image(int control,const char *name,const struct stat *parent,
+                           uint64_t offset,uint64_t size,int writable)
+{
+    struct image_dm request;dm_request(&request,name);
+    if(!writable)request.io.flags=DM_READONLY_FLAG;
+    if(ioctl(control,DM_DEV_CREATE,&request))return -1;
+    dm_request(&request,name);request.io.target_count=1;
+    if(!writable)request.io.flags=DM_READONLY_FLAG;
+    struct dm_target_spec *target=(void *)((char *)&request+request.io.data_start);
+    target->length=size/512;snprintf(target->target_type,sizeof(target->target_type),"linear");
+    int bytes=snprintf((char *)(target+1),256,"%u:%u %"PRIu64,
+                       major(parent->st_rdev),minor(parent->st_rdev),offset/512);
+    target->next=(sizeof(*target)+(size_t)bytes+1+7)&~7U;
+    if(ioctl(control,DM_TABLE_LOAD,&request))goto failed;
+    dm_request(&request,name);
+    if(ioctl(control,DM_DEV_SUSPEND,&request))goto failed;
+    return 0;
+failed: {
+    int saved=errno;dm_remove_image(control,name,0);errno=saved;return -1;
+    }
 }
 /* A loop owns only the selected inner partition. AUTOCLEAR releases it after
    the last private mount/session closes, including after a launcher crash. */
@@ -97,7 +171,15 @@ static int image_command(int argc,char **argv)
         lock=open("/data/local/tmp/.rr-helper-image.lock",O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW,0600);
         if(lock<0 || flock(lock,LOCK_EX)) {close(parent_fd);if(lock>=0)close(lock);return 2;}
     }
-    char path[320];int found=image_loop(&parent,offset,size,path,sizeof(path));int result=2,loop_fd=-1;
+    char path[320],dm_name[DM_NAME_LEN];int control=-1,created=0;
+    int result=2,loop_fd=-1,found;
+    if(S_ISBLK(parent.st_mode)) {
+        snprintf(dm_name,sizeof(dm_name),"rr-helper-image-%u-%u-%"PRIx64"-%"PRIx64,
+                 major(parent.st_rdev),minor(parent.st_rdev),offset,size);
+        control=dm_control();
+        if(control<0)goto done;
+        found=dm_image(control,dm_name,&parent,offset,size,path,sizeof(path),writable);
+    } else found=image_loop(&parent,offset,size,path,sizeof(path));
     if(found<0)goto done;
     if(!mounting) {
         if(found) {
@@ -114,13 +196,34 @@ static int image_command(int argc,char **argv)
     else if(!strcmp(type,"f2fs") || !strcmp(type,"xfs"))options=writable?"":"norecovery";
     else if(strcmp(type,"ext2"))goto done;
     if(!writable)flags|=MS_RDONLY;
-    if(!found) {
+    if(control>=0) {
+        if(!found) {
+            if(dm_create_image(control,dm_name,&parent,offset,size,writable))goto done;
+            created=1;
+            /* ueventd may not have published the node yet. The node is named
+               and labelled by Android; do not relabel a physical partition. */
+            for(int attempt=0;attempt<50;attempt++) {
+                found=dm_image(control,dm_name,&parent,offset,size,path,sizeof(path),writable);
+                if(found==1)break;
+                if(errno!=ENODEV)goto done;
+                usleep(10000);
+            }
+            if(found!=1)goto done;
+        }
+    } else if(!found) {
         int control=open("/dev/block/loop-control",O_RDWR|O_CLOEXEC);
         if(control<0)control=open("/dev/loop-control",O_RDWR|O_CLOEXEC);
         if(control<0)goto done;
         int index=ioctl(control,LOOP_CTL_GET_FREE);close(control);if(index<0)goto done;
         snprintf(path,sizeof(path),"/dev/block/loop%d",index);
-        loop_fd=open(path,O_RDWR|O_CLOEXEC|O_NOFOLLOW);if(loop_fd<0)goto done;
+        /* LOOP_CTL_GET_FREE can register a new device before ueventd has
+           published its node. Wait for that exact node, as with dm above. */
+        for(int attempt=0;attempt<50;attempt++) {
+            loop_fd=open(path,O_RDWR|O_CLOEXEC|O_NOFOLLOW);
+            if(loop_fd>=0 || (errno!=ENOENT && errno!=ENODEV))break;
+            usleep(10000);
+        }
+        if(loop_fd<0)goto done;
         if(ioctl(loop_fd,LOOP_SET_FD,parent_fd))goto done;
         struct loop_info64 info={0};info.lo_offset=offset;info.lo_sizelimit=size;
         info.lo_flags=LO_FLAGS_AUTOCLEAR|(writable?0:LO_FLAGS_READ_ONLY);
@@ -130,9 +233,16 @@ static int image_command(int argc,char **argv)
         if(loop_fd<0 || !same_image(loop_fd,&parent,offset,size))goto done;
     }
     if(mount(path,argv[5],type,flags,options)) {perror("Linux image mount");goto done;}
+    if(created && dm_remove_image(control,dm_name,1)) {
+        int saved=errno;umount(argv[5]);errno=saved;goto done;
+    }
     puts(path);result=0;
 done:
     if(mounting && result && errno)perror("Linux image mapping");
+    if(control>=0) {
+        if(created && result)dm_remove_image(control,dm_name,0);
+        close(control);
+    }
     if(loop_fd>=0)close(loop_fd);
     if(lock>=0)close(lock);
     close(parent_fd);return result;

@@ -127,7 +127,7 @@ id=$1; family=$2; archive_name=$3; cancel_file=$4; user_id=$5; operation=$6
 owner_pid=${13-}; owner_start=${14-}
 case "$owner_pid:$owner_start" in :) ;; *[!0-9:]*|:*|*:) fail 'Invalid installer owner.' ;; esac
 case "$id" in ''|lix|*[!a-z0-9-]*) fail 'Invalid distribution name.' ;; esac
-case "$family" in ubuntu|debian|kali|alpine|backbox|centos|fedora|parrot|void|opensuse) ;; *) fail 'Unsupported distribution.' ;; esac
+case "$family" in ubuntu|debian|kali|alpine|postmarketos|backbox|centos|fedora|parrot|void|opensuse) ;; *) fail 'Unsupported distribution.' ;; esac
 case "$archive_name" in ''|.*|*/*|*\\*) fail 'Invalid archive filename.' ;; esac
 case "$user_id" in ''|*[!0-9]*) fail 'Invalid Android user.' ;; esac
 case "$operation" in ''|*[!a-f0-9]*) fail 'Invalid installation ID.' ;; esac
@@ -337,19 +337,28 @@ cancelled
 "$BB" chmod 555 "$SELECTED/.rr-installer-bin/busybox" || exit 2
 "$BB" ln -s busybox "$SELECTED/.rr-installer-bin/awk" || exit 2
 "$BB" cp "$FILES/distro-setup.sh" "$SELECTED/.rr-installer-setup.sh" || exit 2
+if [ "$family" = postmarketos ];then
+    echo 'Building genuine postmarketOS packages in Android isolation...'
+    "$BB" setsid /system/bin/sh "$FILES/distro-pmos-build.sh" "$SELECTED" &
+    child=$!
+    await_child || fail 'The isolated postmarketOS build failed. Android partitions were not passed to it.'
+fi
 for name in dev proc sys; do
     [ ! -L "$SELECTED/$name" ] || fail 'The root filesystem has an invalid mount directory.'
     "$BB" mkdir -p "$SELECTED/$name" || exit 2
+    [ "$family" != postmarketos ] || continue
     "$BB" mount --bind /$name "$SELECTED/$name" || exit 2
     mounted="$SELECTED/$name $mounted"
 done
 echo 'Configuring DNS and Android access groups...'
-"$BB" setsid "$BB" chroot "$SELECTED" /bin/sh /.rr-installer-setup.sh "$family" &
+if [ "$family" = postmarketos ];then "$BB" setsid "$FILES/pmos-sandbox" "$SELECTED" /bin/sh /.rr-installer-setup.sh "$family" &
+else "$BB" setsid "$BB" chroot "$SELECTED" /bin/sh /.rr-installer-setup.sh "$family" & fi
 child=$!
 await_child || fail 'Linux setup failed.'
 "$BB" rm -f "$SELECTED/.rr-installer-setup.sh"
 "$BB" cp "$FILES/distro-prompt.sh" "$SELECTED/.rr-installer-prompt.sh" || exit 2
-"$BB" setsid "$BB" chroot "$SELECTED" /bin/sh /.rr-installer-prompt.sh "$catalog" &
+if [ "$family" = postmarketos ];then "$BB" setsid "$FILES/pmos-sandbox" "$SELECTED" /bin/sh /.rr-installer-prompt.sh "$catalog" &
+else "$BB" setsid "$BB" chroot "$SELECTED" /bin/sh /.rr-installer-prompt.sh "$catalog" & fi
 child=$!
 await_child || fail 'Linux prompt setup failed.'
 "$BB" rm -f "$SELECTED/.rr-installer-prompt.sh"
@@ -359,6 +368,10 @@ mounted=
 cancelled
 "$BB" cp "$FILES/distro-launch.sh" "$SELECTED/.rr-helper-launch.sh" || exit 2
 "$BB" chmod 700 "$SELECTED/.rr-helper-launch.sh"
+if [ "$family" = postmarketos ];then
+    "$BB" cp "$FILES/pmos-sandbox" "$SELECTED/.rr-helper-pmos-sandbox" || exit 2
+    "$BB" chmod 700 "$SELECTED/.rr-helper-pmos-sandbox" || exit 2
+fi
 printf 'RR_HELPER_DISTRO_V1:%s:%s\n' "$id" "$family" > "$SELECTED/.rr-helper-managed"
 printf '%s\n' "$user_id" > "$SELECTED/.rr-helper-user"
 printf '%s\n' "$catalog" > "$SELECTED/.rr-helper-catalog"

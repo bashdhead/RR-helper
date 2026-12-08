@@ -29,7 +29,8 @@ final class PartitionRepository {
         final java.util.List<Detected> installations=new java.util.ArrayList<>();
         Info(Map<String,String> values) {
             target=new PartitionTarget(values.get("request"),values.get("device"),values.get("deviceId"),
-                    values.get("label"),values.get("filesystem"),values.get("uuid"));
+                    values.get("label"),values.get("filesystem"),values.get("uuid"),
+                    Long.parseLong(values.getOrDefault("imageOffset","0")),Long.parseLong(values.getOrDefault("imageBytes","0")));
             content=values.get("content");
             canAdd="1".equals(values.get("canAdd"));
             distro=values.get("distro1"); root=values.get("root1");

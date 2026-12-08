@@ -20,7 +20,7 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 role_for() {
     space_label=$(printf '%s' "$1" | "$BB" tr '[:upper:]' '[:lower:]')
-    case "$space_label" in userdata|data)echo userdata;;esp|efi|uefi|esp_*|esp-*)echo esp;;win|windows|mindows|win_*|win-*)echo windows;;linux|lix|linux_*|linux-*|lix_*|lix-*)echo linux;;*)return 1;;esac
+    case "$space_label" in userdata|data)echo userdata;;esp|efi|uefi|esp_*|esp-*)echo esp;;win|windows|mindows|win_*|win-*)echo windows;;linux|lix|linux_*|linux-*|lix_*|lix-*)echo linux;;cust)partition_cust_enabled cust "${sys##*/}" && echo linux;;*)return 1;;esac
 }
 nodes=' '
 add_node() { case "$nodes" in *" $1 "*)return;;esac;nodes="$nodes$1 "; }
@@ -88,13 +88,23 @@ for node in $nodes;do
     fi
     if [ -n "$path" ] && read_stats "$path";then available=1
     elif [ "$role" != userdata ];then
-        if partition_protected_name "$label" && [ "$role" != esp ];then
+        if partition_protected_name "$label" && [ "$role" != esp ] && ! partition_cust_enabled "$label" "$node";then
             error='Protected system partition; no temporary mount was attempted.'
         else
             path=$WORK/$node
             "$BB" mkdir "$path" || exit 2
             mount_ok=0
-            case "$format" in
+            if [ -n "$FS_LAYOUT" ] && [ "$role" = linux ];then
+                if partition_select_inner;then
+                    inner_type=$(filesystem_value "part$p_selected.TYPE")
+                    inner_uuid=$(filesystem_value "part$p_selected.UUID")
+                    if [ "$inner_type" = crypto_LUKS ];then
+                        error='LUKS encrypted root inside the partition image; unlock it in Linux to read free space.'
+                    elif "$FILES/filesystem-probe" --image-mount "$device" "$IMAGE_OFFSET" "$IMAGE_SIZE" "$path" "$inner_type" ro >"$WORK/mapping" 2>"$WORK/error";then
+                        mount_ok=1;format="$format · root $inner_type"
+                    fi
+                fi
+            else case "$format" in
                 ext4|ext3)"$BB" mount -t "$format" -o ro,noload "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 ext2)"$BB" mount -t ext2 -o ro "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
                 vfat|fat|fat32|msdos)"$BB" mount -t vfat -o ro "$device" "$path" 2>"$WORK/error" && mount_ok=1;;
@@ -107,17 +117,17 @@ for node in $nodes;do
                     elif [ -x "$FILES/mount.ntfs" ];then
                         LD_LIBRARY_PATH="$FILES:/system/lib64" "$FILES/mount.ntfs" -o ro,noatime,nosuid,nodev,noexec "$device" "$path" >"$WORK/error" 2>&1 && mount_ok=1
                     fi;;
-            esac
-            if "$BB" mountpoint -q "$path";then
+            esac;fi
+            if [ "$mount_ok" = 1 ] || "$BB" mountpoint -q "$path";then
                 mounted="$path $mounted"
-                if [ "$mount_ok" = 1 ] && "$BB" awk -v p="$path" '$5==p && $6 ~ /(^|,)ro(,|$)/{found=1}END{exit !found}' /proc/self/mountinfo && read_stats "$path";then available=1;fi
+                if [ "$mount_ok" = 1 ] && read_stats "$path";then available=1;fi
                 "$BB" umount "$path" || fail 'The temporary read-only inspection mount is still busy.'
                 mounted=${mounted#"$path "}
             fi
             if [ "$available" != 1 ]; then
                 case "$PART_FS:$FS_LAYOUT" in
                     crypto_LUKS:*) error='LUKS encrypted volume; unlock it in Linux to read free space.' ;;
-                    *:gpt|*:dos) error='This partition contains a disk image. Its inner filesystems are shown above.' ;;
+                    *:gpt|*:dos) [ -n "$error" ] || error="The inner Linux root could not be mounted read-only. $("$BB" tail -c 1400 "$WORK/error" 2>/dev/null)" ;;
                     *) error="Free space is unavailable because this Android kernel could not mount $format read-only." ;;
                 esac
             fi

@@ -1,8 +1,8 @@
 package com.rr.helper;
 
 import android.content.Context;
+import android.util.Log;
 import androidx.annotation.NonNull;
-import androidx.work.BackoffPolicy;
 import androidx.work.Constraints;
 import androidx.work.Data;
 import androidx.work.ExistingWorkPolicy;
@@ -14,7 +14,6 @@ import com.topjohnwu.superuser.Shell;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.concurrent.TimeUnit;
 
 /** Deletes canceled downloads and private extraction stages while the device is idle. */
 public final class DistroStageCleanupWorker extends Worker {
@@ -45,17 +44,28 @@ public final class DistroStageCleanupWorker extends Worker {
 
     private static void enqueue(Context context, String id, String operation, String request,
                                 String uuid, String mountBase) {
-        Data input = new Data.Builder().putString(ID, id).putString(OPERATION, operation)
-                .putString(REQUEST, request).putString(UUID, uuid).putString(MOUNT_BASE, mountBase).build();
+        try {
+            Data input = new Data.Builder().putString(ID, id).putString(OPERATION, operation)
+                    .putString(REQUEST, request).putString(UUID, uuid).putString(MOUNT_BASE, mountBase).build();
+            OneTimeWorkRequest work = createRequest(input);
+            String key = id + "-" + (operation.isEmpty() ? "downloads" : operation);
+            WorkManager.getInstance(context).enqueueUniqueWork("rr-stage-cleanup-" + key,
+                    ExistingWorkPolicy.KEEP, work);
+        } catch (RuntimeException error) {
+            // Cleanup is retried during recovery. A scheduling failure must not
+            // crash startup, cancellation, or a successfully installed distro.
+            Log.w("RRStageCleanup", "Cleanup scheduling deferred for " + id, error);
+        }
+    }
+
+    static OneTimeWorkRequest createRequest(Data input) {
         Constraints constraints = new Constraints.Builder().setRequiresDeviceIdle(true)
                 .setRequiresBatteryNotLow(true).build();
-        OneTimeWorkRequest work = new OneTimeWorkRequest.Builder(DistroStageCleanupWorker.class)
+        // WorkManager forbids explicit backoff on idle-mode jobs. Retain its
+        // default retry policy rather than setting backoff criteria here.
+        return new OneTimeWorkRequest.Builder(DistroStageCleanupWorker.class)
                 .setInputData(input).setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .addTag("rr-linux-cancel-cleanup").build();
-        String key = id + "-" + (operation.isEmpty() ? "downloads" : operation);
-        WorkManager.getInstance(context).enqueueUniqueWork("rr-stage-cleanup-" + key,
-                ExistingWorkPolicy.KEEP, work);
     }
 
     @NonNull @Override public Result doWork() {

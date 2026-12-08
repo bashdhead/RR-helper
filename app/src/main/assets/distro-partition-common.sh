@@ -2,6 +2,18 @@
 partition_fail() { echo "$*" >&2; exit 2; }
 SYS_BLOCK=/sys/class/block
 BY_NAME=/dev/block/by-name
+# A root administrator can dedicate cust to a nested Linux image. The normal
+# installer/flasher policy continues to protect cust; this marker authorizes
+# only the exact physical partition for importing the existing root.
+partition_cust_enabled() {
+    [ "$1" = cust ] || return 1
+    p_cust_marker=/data/local/.rr-helper-cust-linux
+    [ -f "$p_cust_marker" ] && [ ! -L "$p_cust_marker" ] || return 1
+    [ "$("$BB" stat -c '%u:%a' "$p_cust_marker")" = 0:600 ] || return 1
+    p_cust_id=$("$BB" cat "$SYS_BLOCK/$2/dev" 2>/dev/null)
+    p_cust_size=$("$BB" cat "$SYS_BLOCK/$2/size" 2>/dev/null)
+    [ "$("$BB" cat "$p_cust_marker")" = "RR_HELPER_CUST_LINUX_V1:$p_cust_id:$p_cust_size" ]
+}
 partition_protected_name() {
     p_name=$(printf '%s' "$1" | "$BB" tr '[:upper:]' '[:lower:]')
     p_attempt=0
@@ -36,7 +48,7 @@ partition_resolve_device() {
         /dev/block/by-name/*)
             p_typed=${PART_REQUEST##*/}
             case "$p_typed" in ''|.*|*[!A-Za-z0-9._-]*) partition_fail 'Enter only a valid partition name.' ;; esac
-            partition_protected_name "$p_typed" && partition_fail 'Protected Android or boot partition. The Linux installer will not mount, format or install Linux to it.' ;;
+            if partition_protected_name "$p_typed" && [ "$p_typed" != cust ]; then partition_fail 'Protected Android or boot partition. The Linux installer will not mount, format or install Linux to it.';fi ;;
         /dev/block/sda*)
             p_number=${PART_REQUEST#/dev/block/sda}
             case "$p_number" in ''|0*|*[!0-9]*) partition_fail 'Enter a valid sda partition number.' ;; esac ;;
@@ -58,14 +70,14 @@ partition_resolve_device() {
     p_known=0
     if [ -n "$PART_LABEL" ]; then
         p_known=1
-        partition_protected_name "$PART_LABEL" && partition_fail "Protected partition $PART_LABEL ($PART_DEVICE). This belongs to Android or boot; The Linux installer will not use it for mounting, installation or formatting."
+        if partition_protected_name "$PART_LABEL" && ! partition_cust_enabled "$PART_LABEL" "$PART_NODE";then partition_fail "Protected partition $PART_LABEL ($PART_DEVICE). This belongs to Android or boot; The Linux installer will not use it for mounting, installation or formatting.";fi
     fi
     for p_alias in "$BY_NAME/"* /dev/block/bootdevice/by-name/*; do
         [ -L "$p_alias" ] || continue
         [ "$("$BB" readlink -f "$p_alias")" = "$PART_DEVICE" ] || continue
         p_known=1
         p_alias_name=${p_alias##*/}
-        partition_protected_name "$p_alias_name" && partition_fail "Protected partition $p_alias_name ($PART_DEVICE). This is an Android or boot partition; The Linux installer will not mount, format or install Linux to it."
+        if partition_protected_name "$p_alias_name" && ! partition_cust_enabled "$p_alias_name" "$PART_NODE";then partition_fail "Protected partition $p_alias_name ($PART_DEVICE). This is an Android or boot partition; The Linux installer will not mount, format or install Linux to it.";fi
         [ -n "$PART_LABEL" ] || PART_LABEL=$p_alias_name
     done
     [ "$p_known" = 1 ] || [ "${2-}" = inspect ] || partition_fail 'The device has no verifiable partition name. It cannot be used safely.'
@@ -109,6 +121,25 @@ filesystem_read() {
     fi
     [ -n "$FS_DESCRIPTION" ] || FS_DESCRIPTION=unknown
 }
+partition_select_inner() {
+    p_select_count=$(filesystem_value PARTS);p_select=1;p_selected=0;p_selected_score=0
+    while [ "$p_select" -le "${p_select_count:-0}" ]; do
+        p_select_type=$(filesystem_value "part$p_select.TYPE")
+        p_select_name=$(filesystem_value "part$p_select.LABEL")
+        [ -n "$p_select_name" ] || p_select_name=$(filesystem_value "part$p_select.NAME")
+        p_select_score=0
+        if partition_linux_filesystem "$p_select_type";then
+            p_select_score=1
+            case "$p_select_name" in *boot*|*BOOT*) p_select_score=0 ;; *root*|*ROOT*) p_select_score=3 ;; esac
+        elif [ "$p_select_type" = crypto_LUKS ]; then
+            p_select_score=2
+        fi
+        if [ "$p_select_score" -gt "$p_selected_score" ];then p_selected=$p_select;p_selected_score=$p_select_score;fi
+        p_select=$((p_select+1))
+    done
+    [ "$p_selected" != 0 ] || return 1
+    IMAGE_OFFSET=$(filesystem_value "part$p_selected.OFFSET");IMAGE_SIZE=$(filesystem_value "part$p_selected.SIZE")
+}
 partition_resolve() {
     partition_resolve_device "$1"
     filesystem_read "$PART_DEVICE" || partition_fail 'Cannot read the partition filesystem. No changes were made.'
@@ -130,6 +161,7 @@ partition_resolve() {
         PART_UUID=$(printf '%s\n' "$p_blkid" | "$BB" sed -n 's/.* UUID="\([^" ]*\)".*/\1/p')
     fi
     [ -n "$PART_FS" ] && [ "$PART_FS" != unknown ] && [ -n "$PART_UUID" ] || partition_fail 'An identifiable Linux filesystem is required. No changes were made.'
+    if [ "$PART_LABEL" = cust ] && [ "${IMAGE_OFFSET:-0}" = 0 ];then partition_fail 'The dedicated cust partition can only import an existing inner Linux filesystem.';fi
     case "$PART_UUID" in *[!A-Za-z0-9-]*) partition_fail 'Invalid filesystem identity.' ;; esac
 }
 partition_linux_filesystem() { case "$1" in ext2|ext3|ext4|btrfs|f2fs|xfs|erofs|squashfs) return 0 ;; *) return 1 ;; esac; }
@@ -160,7 +192,7 @@ partition_managed_only() {
         case "$p_entry_id" in part-*[!a-z0-9-]*|'') return 1 ;; part-*) ;; *) return 1 ;; esac
         [ -d "$p_entry" ] && [ ! -L "$p_entry" ] && [ -f "$p_entry/.rr-helper-managed" ] && [ ! -L "$p_entry/.rr-helper-managed" ] || return 1
         p_marker=$("$BB" cat "$p_entry/.rr-helper-managed")
-        case "$p_marker" in "RR_HELPER_DISTRO_V1:$p_entry_id:"ubuntu|"RR_HELPER_DISTRO_V1:$p_entry_id:"debian|"RR_HELPER_DISTRO_V1:$p_entry_id:"kali|"RR_HELPER_DISTRO_V1:$p_entry_id:"alpine|"RR_HELPER_DISTRO_V1:$p_entry_id:"backbox|"RR_HELPER_DISTRO_V1:$p_entry_id:"centos|"RR_HELPER_DISTRO_V1:$p_entry_id:"fedora|"RR_HELPER_DISTRO_V1:$p_entry_id:"parrot|"RR_HELPER_DISTRO_V1:$p_entry_id:"void|"RR_HELPER_DISTRO_V1:$p_entry_id:"opensuse) ;; *) return 1 ;; esac
+        case "$p_marker" in "RR_HELPER_DISTRO_V1:$p_entry_id:"ubuntu|"RR_HELPER_DISTRO_V1:$p_entry_id:"debian|"RR_HELPER_DISTRO_V1:$p_entry_id:"kali|"RR_HELPER_DISTRO_V1:$p_entry_id:"alpine|"RR_HELPER_DISTRO_V1:$p_entry_id:"postmarketos|"RR_HELPER_DISTRO_V1:$p_entry_id:"backbox|"RR_HELPER_DISTRO_V1:$p_entry_id:"centos|"RR_HELPER_DISTRO_V1:$p_entry_id:"fedora|"RR_HELPER_DISTRO_V1:$p_entry_id:"parrot|"RR_HELPER_DISTRO_V1:$p_entry_id:"void|"RR_HELPER_DISTRO_V1:$p_entry_id:"opensuse) ;; *) return 1 ;; esac
         p_managed=1
     done
     [ "$p_managed" = 1 ]
@@ -229,6 +261,7 @@ partition_existing_mount() {
 }
 partition_mount() {
     p_target=$1; p_mode=$2
+    if [ "${IMAGE_OFFSET:-0}" != 0 ];then partition_existing_mount "$p_target" "$p_mode";return;fi
     case "$p_target" in /data/local/lix/rr-partitions/*) ;; *) partition_fail 'Invalid Linux mount folder.' ;; esac
     p_key=${p_target#/data/local/lix/rr-partitions/}
     case "$p_key" in ''|*/*|*[!a-f0-9]*) partition_fail 'Invalid partition mount identity.' ;; esac
@@ -267,11 +300,20 @@ partition_bind_existing() {
     fi
     for p_process in /proc/[0-9]*; do
         p_existing=$("$BB" awk -v d="$p_bind_device" '$3==d && $4=="/" && $5 ~ /^\/data\/local\// {print $5; exit}' "$p_process/mountinfo" 2>/dev/null)
-        [ -n "$p_existing" ] || continue
-        p_source=$p_process/root$p_existing
+        if [ -n "$p_existing" ];then p_source=$p_process/root$p_existing
+        else
+            # SUSFS may hide the mountinfo entry. A process rooted at the exact
+            # verified filesystem root still provides an unambiguous bind.
+            p_major=${p_bind_device%:*};p_minor=${p_bind_device#*:}
+            p_expected=$(( (p_major << 8) | (p_minor & 255) | ((p_minor & ~255) << 12) ))
+            p_inode=2;case "$PART_FS" in btrfs)p_inode=256;;f2fs)p_inode=3;;esac
+            [ "$("$BB" stat -L -c '%d:%i' "$p_process/root" 2>/dev/null)" = "$p_expected:$p_inode" ] || continue
+            p_source=$p_process/root
+        fi
         [ -d "$p_source" ] || continue
         if "$BB" mount --bind "$p_source" "$p_bind_target" 2>/dev/null; then
             p_verified=$("$BB" awk -v p="$p_bind_target" '$5==p && $4=="/" {print $3}' /proc/self/mountinfo)
+            partition_root_at "$p_bind_target" && p_verified=$p_bind_device
             if [ "$p_verified" = "$p_bind_device" ] && "$BB" mount -o remount,bind,ro "$p_bind_target" "$p_bind_target"; then return 0; fi
             "$BB" umount "$p_bind_target" || partition_fail 'Could not release an unverified inspection mount.'
         fi

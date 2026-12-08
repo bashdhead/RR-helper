@@ -58,7 +58,7 @@ distro_catalog() {
     catalog_root=$1; catalog_family=$2
     if [ -f "$catalog_root/.rr-helper-catalog" ] && [ ! -L "$catalog_root/.rr-helper-catalog" ]; then
         catalog_value=$("$BB" head -n 1 "$catalog_root/.rr-helper-catalog")
-        case "$catalog_value" in ubuntu-jammy|ubuntu-noble|ubuntu-questing|ubuntu-resolute|debian|kali-full|kali-nano|alpine|backbox|centos-stream|fedora|parrot|void|opensuse-leap|opensuse-tumbleweed) printf '%s\n' "$catalog_value"; return ;; esac
+        case "$catalog_value" in ubuntu-jammy|ubuntu-noble|ubuntu-questing|ubuntu-resolute|debian|kali-full|kali-nano|alpine|postmarketos|backbox|centos-stream|fedora|parrot|void|opensuse-leap|opensuse-tumbleweed) printf '%s\n' "$catalog_value"; return ;; esac
     fi
     case "$catalog_family" in
         ubuntu)
@@ -74,6 +74,35 @@ distro_catalog() {
     esac
 }
 distro_emit() { printf '%s\t' "$1"; printf '%s' "$2" | "$BB" base64 -w 0; printf '\n'; }
+
+# Discovery can finish identifying a root before a later inspection/cleanup
+# fails. Commit complete records independently of the optional count footer;
+# never promote a partly emitted partition identity to a launchable root.
+distro_discovery_entries() {
+    "$BB" awk -F '\t' '
+        NF==2 && $1 ~ /^entry[1-9][0-9]*\.[A-Za-z][A-Za-z0-9]*$/ {
+            entry=$1;sub(/\..*/,"",entry)
+            field=$1;sub(/^[^.]*\./,"",field)
+            if (!(entry in seen)) { seen[entry]=1;order[++count]=entry }
+            present[entry SUBSEP field]=1
+            if(field=="type")type[entry]=$2
+        }
+        END {
+            for(i=1;i<=count;i++) {
+                entry=order[i]
+                # Base64 protocol values for linux and storage, respectively.
+                if(type[entry]=="bGludXg=")
+                    required="type id root existing family catalog label number available mounted running identity request device deviceId partitionLabel uuid filesystem imageOffset imageBytes"
+                else if(type[entry]=="c3RvcmFnZQ==")
+                    required="type id root request label filesystem detail available"
+                else continue
+                fields=split(required,names," ");complete=1
+                for(j=1;j<=fields;j++)if(!present[entry SUBSEP names[j]])complete=0
+                if(complete) { sub(/^entry/,"",entry);print entry }
+            }
+        }
+    '
+}
 
 # Associate a local chroot with its backing device, including hidden root mounts.
 distro_root_device() {

@@ -23,7 +23,7 @@ final class DistroExports {
             String[] fields=line.split("\t",2);
             if(fields.length==2)values.put(fields[0],new String(Base64.decode(fields[1],Base64.DEFAULT),StandardCharsets.UTF_8));
         }
-        DistroInventory.update(context,variant.id,null,unmount?null:true,!unmount,values.get("folder"));
+        DistroInventory.updateExport(context,variant.id,!unmount,values.get("folder"),values.get("homes"));
         return values;
     }
 }

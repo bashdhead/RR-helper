@@ -98,14 +98,16 @@ for device in /dev/block/sda[0-9]*; do
     [ -b "$device" ] || continue
     node=${device##*/}
     partition_label=$("$BB" sed -n 's/^PARTNAME=//p' "/sys/class/block/$node/uevent")
-    partition_protected_name "$partition_label" && continue
-    output=$(/system/bin/sh "$FILES/distro-discover-block.sh" "$device" "$seen_roots" 2>/dev/null) || continue
-    entries=$(printf '%s\n' "$output" | "$BB" awk -F '\t' '$1=="count" {print $2}' | "$BB" base64 -d)
-    entry=1
-    while [ "$entry" -le "${entries:-0}" ]; do
+    if partition_protected_name "$partition_label" && ! partition_cust_enabled "$partition_label" "$node";then continue;fi
+    output=$(/system/bin/sh "$FILES/distro-discover-block.sh" "$device" "$seen_roots")
+    discovery_status=$?
+    entries=$(printf '%s\n' "$output" | distro_discovery_entries)
+    if [ "$discovery_status" != 0 ]; then
+        printf 'Partition discovery for %s exited with status %s; retaining only complete records.\n' "$device" "$discovery_status" >&2
+    fi
+    for entry in $entries; do
         index=$((index+1))
         printf '%s\n' "$output" | "$BB" sed -n "s/^entry$entry[.]/system$index./p"
-        entry=$((entry+1))
     done
 done
 
@@ -127,6 +129,7 @@ for export_reg in /data/local/.rr-helper-exports/*;do
     (
         . "$export_reg/config"
         distro_emit "export.$export_id.folder" "$folder"
+        distro_emit "export.$export_id.homes" "$(printf '%s' "${HOMES_B64-}" | "$BB" base64 -d 2>/dev/null)"
         active=0
         "$BB" awk -v name="rr-helper-distro-$export_id" '{for(i=7;i<=NF;i++)if($i=="-" && $(i+1)=="fuse.bindfs" && $(i+2)==name)found=1}END{exit !found}' /proc/1/mountinfo && active=1
         distro_emit "export.$export_id.mounted" "$active"

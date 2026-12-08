@@ -18,7 +18,6 @@ fi
 FILES=$("$BB" dirname "$0")
 . "$FILES/distro-runtime-common.sh"
 distro_resolve "$requested_id"
-[ "${IMAGE_OFFSET:-0}" = 0 ] || fail 'Deleting a mainline root inside a partition image is not supported. Its boot layout was preserved.'
 if [ -f "$FILES/distro-export.sh" ];then
     export_status=$(/system/bin/sh "$FILES/distro-export.sh" status "$requested_id") || exit 2
     if printf '%s\n' "$export_status" | "$BB" awk -F '\t' '$1=="mounted" && $2=="MQ==" {found=1} END {exit !found}';then
@@ -34,6 +33,7 @@ if [ -n "$REQUEST" ]; then
     fi
 fi
 "$BB" mount --make-rprivate / || exit 2
+distro_operation_lock "$id"
 "$BB" mkdir -p "$SESSIONS/$id" || exit 2
 LOCK=$SESSIONS/$id/.stopping
 if ! "$BB" mkdir "$LOCK" 2>/dev/null; then
@@ -59,6 +59,26 @@ if [ -n "$REQUEST" ]; then
     . "$FILES/distro-partition-common.sh"
     partition_resolve "$REQUEST"
     [ "$PART_UUID" = "$UUID" ] || fail 'The selected filesystem changed. Nothing was deleted.'
+fi
+# Reject stale, mismatched or forged confirmations before any writable mount.
+target_identity=$(printf '%s\n' "$ROOTFS" "${PART_DEVICE-}" "${PART_DEVICE_ID-}" "$UUID" "${IMAGE_OFFSET:-0}" "${IMAGE_SIZE:-0}" "${PART_FS-}" | "$BB" sha256sum);target_identity=${target_identity%% *}
+TICKETS=/data/local/.rr-helper-delete-tickets
+[ ! -L "$TICKETS" ] && [ ! -L "$TICKETS/$id" ] || fail 'Invalid deletion verification folder.'
+"$BB" mkdir -p "$TICKETS"; "$BB" chmod 700 "$TICKETS"
+ticket=$TICKETS/$id
+now=$("$BB" date +%s)
+if [ "$action" = delete ]; then
+    [ -f "$ticket" ] || fail 'Run the shutdown and unmount check again before deleting.'
+    expected_token=$("$BB" sed -n '1p' "$ticket")
+    expected_time=$("$BB" sed -n '2p' "$ticket")
+    expected_identity=$("$BB" sed -n '3p' "$ticket")
+    expected_uuid=$("$BB" sed -n '4p' "$ticket")
+    expected_target=$("$BB" sed -n '5p' "$ticket")
+    case "$expected_time" in ''|*[!0-9]*) fail 'Invalid deletion check.' ;; esac
+    [ "$expected_token" = "$supplied_token" ] && [ "$UUID" = "$expected_uuid" ] && [ "$target_identity" = "$expected_target" ] || fail 'The installation changed since the check. Nothing was deleted.'
+    [ "$now" -ge "$expected_time" ] && [ "$((now-expected_time))" -le 600 ] || fail 'The deletion check expired. Run it again.'
+fi
+if [ -n "$REQUEST" ]; then
     if [ "$legacy" = 1 ]; then partition_existing_mount "$MOUNT_BASE" "$([ "$action" = check ] && echo ro || echo rw)"
     else partition_mount "$MOUNT_BASE" "$([ "$action" = check ] && echo ro || echo rw)"; fi
 fi
@@ -70,34 +90,43 @@ else
     "$BB" grep -q "^RR_HELPER_DISTRO_V1:$id:" "$ROOTFS/.rr-helper-managed" || fail 'The distro identity changed. Nothing was deleted.'
 fi
 identity=$("$BB" stat -c '%d:%i' "$ROOTFS") || exit 2
-TICKETS=/data/local/.rr-helper-delete-tickets
-[ ! -L "$TICKETS" ] && [ ! -L "$TICKETS/$id" ] || fail 'Invalid deletion verification folder.'
-"$BB" mkdir -p "$TICKETS"; "$BB" chmod 700 "$TICKETS"
-ticket=$TICKETS/$id
-now=$("$BB" date +%s)
+if [ "${IMAGE_OFFSET:-0}" != 0 ];then
+    case "$ROOTFS" in "$MOUNT_BASE"|"$MOUNT_BASE"/*) ;; *) fail 'The image root is outside its verified filesystem.';;esac
+    partition_root_at "$ROOTFS" || fail 'The distro is not on the selected inner filesystem.'
+    # Loop/dm minor numbers can change between the read-only check and delete.
+    # Bind confirmation to the filesystem inode, UUID and exact backing range.
+    actual_identity=$identity
+    identity="image:$UUID:${identity#*:}"
+    keep_lost_found=0;[ "$ROOTFS" != "$MOUNT_BASE" ] || keep_lost_found=1
+    safe_delete=$FILES/distro-safe-delete
+    [ -f "$safe_delete" ] && [ ! -L "$safe_delete" ] || fail 'The safe deletion helper is missing. Restart RR Helper.'
+    "$BB" chmod 700 "$safe_delete" || exit 2
+    distro_assert_idle "$ROOTFS"
+    distro_assert_no_mounts "$ROOTFS" self
+    "$safe_delete" check "$ROOTFS" "$actual_identity" "$keep_lost_found" || exit 2
+fi
 if [ "$action" = check ]; then
     token=$("$BB" dd if=/dev/urandom bs=32 count=1 2>/dev/null | "$BB" sha256sum); token=${token%% *}
-    printf '%s\n%s\n%s\n%s\n' "$token" "$now" "$identity" "$UUID" > "$ticket.tmp-$$" || exit 2
+    printf '%s\n%s\n%s\n%s\n%s\n' "$token" "$now" "$identity" "$UUID" "$target_identity" > "$ticket.tmp-$$" || exit 2
     "$BB" chmod 600 "$ticket.tmp-$$" && "$BB" mv -f "$ticket.tmp-$$" "$ticket" || exit 2
     distro_emit deleteToken "$token"
     distro_emit root "$ROOTFS"
     exit 0
 fi
-[ -f "$ticket" ] || fail 'Run the shutdown and unmount check again before deleting.'
-expected_token=$("$BB" sed -n '1p' "$ticket")
-expected_time=$("$BB" sed -n '2p' "$ticket")
-expected_identity=$("$BB" sed -n '3p' "$ticket")
-expected_uuid=$("$BB" sed -n '4p' "$ticket")
-case "$expected_time" in ''|*[!0-9]*) fail 'Invalid deletion check.' ;; esac
-[ "$expected_token" = "$supplied_token" ] && [ "$identity" = "$expected_identity" ] && [ "$UUID" = "$expected_uuid" ] || fail 'The installation changed since the check. Nothing was deleted.'
-[ "$now" -ge "$expected_time" ] && [ "$((now-expected_time))" -le 600 ] || fail 'The deletion check expired. Run it again.'
+[ "$identity" = "$expected_identity" ] || fail 'The installation changed since the check. Nothing was deleted.'
 # Recheck every other namespace after opening the volume in this private namespace.
 distro_assert_idle "$ROOTFS"
 distro_assert_no_mounts "$ROOTFS" self
 if "$BB" awk -v p="$ROOTFS" 'index($5,p"/")==1 {found=1} END {exit !found}' /proc/self/mountinfo; then
     fail 'A child mount still exists, including possible sdcard mounts. Nothing was deleted.'
 fi
-if [ -n "$REQUEST" ] && [ "$ROOTFS" = "$MOUNT_BASE" ]; then
+if [ "${IMAGE_OFFSET:-0}" != 0 ];then
+    # Never recurse across a bind, sdcard, proc, sys or another filesystem,
+    # even on kernels that hide mountinfo entries. No raw partition writes.
+    actual_identity=$("$BB" stat -c '%d:%i' "$ROOTFS") || exit 2
+    "$safe_delete" delete "$ROOTFS" "$actual_identity" "$keep_lost_found" || exit 2
+    if [ "$ROOTFS" != "$MOUNT_BASE" ];then "$BB" rmdir "$ROOTFS" || fail 'The deleted distro folder is still in use.';fi
+elif [ -n "$REQUEST" ] && [ "$ROOTFS" = "$MOUNT_BASE" ]; then
     # Existing chroots at a partition root cannot be renamed. This removes files only;
     # the partition table, filesystem and empty lost+found directory are preserved.
     for entry in "$ROOTFS/"* "$ROOTFS/".[!.]* "$ROOTFS/"..?*; do

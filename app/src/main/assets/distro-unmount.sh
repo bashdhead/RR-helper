@@ -11,6 +11,7 @@ cd / || exit 2
 FILES=$("$BB" dirname "$0")
 . "$FILES/distro-runtime-common.sh"
 distro_resolve "$1"
+distro_operation_lock "$id"
 "$BB" mkdir -p "$SESSIONS/$id"
 LOCK=$SESSIONS/$id/.stopping
 if ! "$BB" mkdir "$LOCK" 2>/dev/null; then
@@ -22,8 +23,8 @@ if ! "$BB" mkdir "$LOCK" 2>/dev/null; then
 fi
 echo $$ > "$LOCK/pid"
 trap '"$BB" rm -rf "$LOCK"' EXIT
-/system/bin/sh "$FILES/distro-stop.sh" "$id" --locked --release-export || exit 2
-if [ -f "$FILES/distro-export.sh" ];then /system/bin/sh "$FILES/distro-export.sh" unmount "$id" || exit 2;fi
+/system/bin/sh "$FILES/distro-stop.sh" "$id" --locked --release-export 8>&8 || exit 2
+if [ -f "$FILES/distro-export.sh" ];then /system/bin/sh "$FILES/distro-export.sh" unmount "$id" 8>&8 || exit 2;fi
 if [ "$legacy" = 1 ] && [ "$ROOTFS" = /data/local/lix ] && [ -f "$FILES/mount-linux.sh" ] &&
     "$BB" awk '{for(i=7;i<=NF;i++)if($i=="-" && $(i+1)=="fuse.bindfs" && $(i+2)=="rr-helper-linux")found=1}END{exit !found}' /proc/self/mountinfo;then
     /system/bin/sh "$FILES/mount-linux.sh" unmount || exit 2

@@ -18,6 +18,9 @@ TARGET=$(distro_local_root "$id") || exit 2
 temporary=$TARGET/.rr-helper-refresh-$$
 "$BB" cp "$FILES/distro-launch.sh" "$temporary" || exit 2
 "$BB" chmod 700 "$temporary" && "$BB" mv -f "$temporary" "$TARGET/.rr-helper-launch.sh" || exit 2
+if "$BB" grep -Eq '^RR_HELPER_DISTRO_V1:[a-z0-9-]+:postmarketos$' "$TARGET/.rr-helper-managed";then
+    "$BB" cp "$FILES/pmos-sandbox" "$TARGET/.rr-helper-pmos-sandbox" && "$BB" chmod 700 "$TARGET/.rr-helper-pmos-sandbox" || exit 2
+fi
 "$BB" cp "$FILES/distro-prompt.sh" "$temporary" || exit 2
 trap '"$BB" rm -f "$temporary"' EXIT
 catalog=$id

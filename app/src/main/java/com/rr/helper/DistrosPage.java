@@ -65,6 +65,11 @@ final class DistrosPage {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(activity);
         state.listener = (saved, key) -> {
             if (activity.isFinishing() || activity.isDestroyed()) return;
+            if("rr-distro-operation-generation".equals(key)) {
+                state.rendered=null;
+                if(activity.findViewById(R.id.distros_page).getVisibility()==View.VISIBLE)load(activity);
+                return;
+            }
             if (key != null && key.startsWith(DistroTransfers.PREFIX)) renderDownloads(activity);
             if(key!=null && (key.startsWith("rr-desktop-state-") || key.startsWith("rr-desktop-busy-"))) {
                 String id=key.substring(key.startsWith("rr-desktop-state-")?"rr-desktop-state-".length():"rr-desktop-busy-".length());
@@ -150,7 +155,8 @@ final class DistrosPage {
         ((ImageView)card.findViewById(R.id.installed_logo)).setImageResource(entry.windows?R.drawable.ic_windows:DistroShortcuts.logo(entry.variant==null?"linux":entry.variant.family));
         ((TextView)card.findViewById(R.id.installed_name)).setText(entry.label);
         String location=entry.request.isEmpty()||entry.request.equals(entry.root)?entry.root:entry.request+"\n"+entry.root;
-        ((TextView)card.findViewById(R.id.installed_path)).setText(location+(entry.filesystem.isEmpty()?"":"\nFilesystem: "+entry.filesystem));
+        ((TextView)card.findViewById(R.id.installed_path)).setText(location+(entry.filesystem.isEmpty()?"":"\nFilesystem: "+entry.filesystem)
+                +(!entry.exported || entry.sharedHomes.isEmpty()?"":"\n"+activity.getString(R.string.shared_home_folders,entry.sharedHomes)));
         ((TextView)card.findViewById(R.id.installed_kind)).setText(entry.windows?"Windows":entry.variant==null?"Linux partition":activity.getString(entry.variant.partition==null?R.string.installed_local:R.string.installed_partition));
         TextView status=card.findViewById(R.id.installed_status);
         status.setText(!entry.available?R.string.installed_unavailable:entry.running?R.string.installed_running:entry.mounted?R.string.installed_mounted:R.string.installed_stopped);
@@ -184,11 +190,9 @@ final class DistrosPage {
                 Toast.makeText(activity,activity.getString(entry.exported?R.string.distro_root_unmounted:R.string.distro_root_mounted,"/sdcard/"+folder),Toast.LENGTH_SHORT).show();
                 load(activity);
             }));
-            for (MaterialButton button : controls) button.setEnabled(entry.available);
-            if (entry.variant.partition!=null && entry.variant.partition.imageOffset>0) {
-                delete.setVisibility(View.GONE);
-                card.findViewById(R.id.installed_delete_heading).setVisibility(View.GONE);
-            }
+            Integer activeOperation=DistroOperations.message(entry.variant.id);
+            for (MaterialButton button : controls) button.setEnabled(entry.available && activeOperation==null);
+            if(activeOperation!=null)status.setText(activeOperation);
             DesktopUi.bind(activity,card,entry);
             launch.setOnClickListener(view -> activity.launchDistro(entry.variant));
             shortcut.setOnClickListener(view -> DistroShortcuts.add(activity,entry.variant));
@@ -217,7 +221,11 @@ final class DistrosPage {
         LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
         int padding=(int)(24*activity.getResources().getDisplayMetrics().density);
         panel.setPadding(padding,0,padding,0);
-        TextView message=new TextView(activity); message.setText(activity.getString(R.string.delete_confirm_message,variant.target())); panel.addView(message);
+        TextView message=new TextView(activity);
+        if(variant.partition!=null && variant.partition.imageOffset>0)
+            message.setText(activity.getString(R.string.delete_image_confirm_message,variant.partition.request,variant.partition.uuid,variant.target()));
+        else message.setText(activity.getString(R.string.delete_confirm_message,variant.target()));
+        panel.addView(message);
         TextInputLayout box=new TextInputLayout(activity); box.setHint(activity.getString(R.string.delete_confirm_hint));
         EditText input=new TextInputEditText(activity); input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -244,20 +252,34 @@ final class DistrosPage {
     private interface Operation { String run() throws IOException; }
     private interface Completed { void run(String value); }
     private static void perform(Mainactivity activity,View card,TextView status,List<MaterialButton> controls,int message,Operation operation,Completed completed) {
+        String operationId=String.valueOf(card.getTag());
+        if(!DistroOperations.begin(operationId,message)) {
+            Toast.makeText(activity,R.string.distro_operation_busy,Toast.LENGTH_SHORT).show();return;
+        }
         for (MaterialButton button : controls) button.setEnabled(false);
         status.setText(message);
+        View currentCard=((LinearLayout)activity.findViewById(R.id.distros_list)).findViewWithTag(operationId);
+        if(currentCard!=null && currentCard!=card) {
+            for(int id:new int[]{R.id.installed_launch,R.id.installed_shortcut,R.id.installed_shutdown,R.id.installed_unmount,R.id.installed_delete,R.id.installed_export,R.id.installed_windows_mount}) {
+                View button=currentCard.findViewById(id);if(button!=null)button.setEnabled(false);
+            }
+            ((TextView)currentCard.findViewById(R.id.installed_status)).setText(message);
+        }
         new Thread(() -> {
             String value=null,failure=null;
             try { value=operation.run(); }
             catch (Exception error) { failure=error.getMessage()==null?activity.getString(R.string.distro_operation_failed):error.getMessage(); }
             String result=value,error=failure;
             activity.runOnUiThread(() -> {
-                if (activity.isFinishing() || activity.isDestroyed() || !card.isAttachedToWindow()) return;
-                for (MaterialButton button : controls) button.setEnabled(true);
+                DistroOperations.finish(operationId);
+                PreferenceManager.getDefaultSharedPreferences(activity.getApplicationContext()).edit()
+                        .putLong("rr-distro-operation-generation",System.nanoTime()).apply();
+                if (activity.isFinishing() || activity.isDestroyed()) return;
                 if (activity.findViewById(R.id.distros_page).getVisibility()!=View.VISIBLE) return;
                 if (error==null) completed.run(result);
                 else {
-                    status.setText(error);
+                    View live=((LinearLayout)activity.findViewById(R.id.distros_list)).findViewWithTag(operationId);
+                    if(live!=null)((TextView)live.findViewById(R.id.installed_status)).setText(error);
                     UiDialogs.builder(activity).setTitle(R.string.distro_operation_failed).setMessage(error).setPositiveButton(android.R.string.ok,null).show();
                 }
             });

@@ -21,7 +21,8 @@ final class PartitionTarget {
         if (request.startsWith("/dev/block/by-name/")) PartitionPolicy.namedPath(request.substring(request.lastIndexOf('/')+1));
         if (device == null || !device.matches("/dev/block/[A-Za-z0-9_-]+")
                 || deviceId == null || !deviceId.matches("[0-9]+:[0-9]+")
-                || uuid == null || !uuid.matches("[A-Za-z0-9-]+") || PartitionPolicy.protectedName(label))
+                || uuid == null || !uuid.matches("[A-Za-z0-9-]+")
+                || (PartitionPolicy.protectedName(label) && !("cust".equals(label) && imageOffset>0 && imageBytes>0)))
             throw new IllegalArgumentException("Invalid or protected partition identity.");
         if (imageOffset<0 || imageBytes<0 || (imageOffset==0)!=(imageBytes==0) || imageOffset%512!=0 || imageBytes%512!=0
                 || imageOffset>Long.MAX_VALUE-imageBytes)

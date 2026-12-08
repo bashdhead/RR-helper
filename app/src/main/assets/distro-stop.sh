@@ -8,6 +8,7 @@ for candidate in /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do [ ! -x "
 . "$("$BB" dirname "$0")/distro-runtime-common.sh"
 cd / || exit 2
 distro_resolve "$1"
+distro_operation_lock "$id"
 "$BB" mkdir -p "$SESSIONS/$id" || exit 2
 "$BB" chmod 700 "$SESSIONS" "$SESSIONS/$id"
 LOCK=$SESSIONS/$id/.stopping
@@ -38,7 +39,7 @@ signal_distro KILL
 if [ "$3" = --release-export ]; then
     stop_files=$("$BB" dirname "$0")
     if [ -f "$stop_files/distro-export.sh" ]; then
-        /system/bin/sh "$stop_files/distro-export.sh" unmount "$id" || exit 2
+        /system/bin/sh "$stop_files/distro-export.sh" unmount "$id" 8>&8 || exit 2
     fi
 fi
 # Supervisors clean up their private dev/proc/sys/sdcard binds on exit.

@@ -43,6 +43,9 @@ if [ "$1" != private ]; then
 fi
 shift
 mode=$1
+pmos_runtime=0
+case "${RR_EXISTING_FAMILY-}" in postmarketos|pmos|nura)pmos_runtime=1;;esac
+if [ "$existing" != 1 ] && "$BB" grep -Eq '^RR_HELPER_DISTRO_V1:[a-z0-9-]+:postmarketos$' "$ROOTFS/.rr-helper-managed" 2>/dev/null;then pmos_runtime=1;fi
 # A command-line marker must never authorize changing Android's mounts.
 [ "$("$BB" readlink /proc/self/ns/mnt)" != "$("$BB" readlink /proc/1/ns/mnt)" ] || {
     echo 'Refusing to mount Linux in the Android init namespace.' >&2; exit 2
@@ -73,6 +76,22 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+if [ "$pmos_runtime" = 1 ] && [ "$existing" = 1 ];then
+    compat_source=$("$BB" dirname "$0")/libpmos-android-compat.so
+    [ -f "$compat_source" ] && [ ! -L "$compat_source" ] || { echo 'Refresh the pmOS Android compatibility files.' >&2;exit 2; }
+    "$BB" cp "$compat_source" "$ROOTFS/.rr-helper-pmos-compat-$$" && "$BB" chmod 600 "$ROOTFS/.rr-helper-pmos-compat-$$" && "$BB" mv -f "$ROOTFS/.rr-helper-pmos-compat-$$" "$ROOTFS/.rr-helper-pmos-compat.so" || exit 2
+fi
+if [ "$pmos_runtime" = 1 ] && [ "$mode" = --desktop ];then
+    case "${2-}" in plan|install|repair-vnc)
+        guard=$ROOTFS/.rr-helper-pmos-sandbox
+        [ "$existing" != 1 ] || guard=$("$BB" dirname "$0")/pmos-sandbox
+        [ -f "$guard" ] && [ ! -L "$guard" ] && [ -f "$ROOTFS/.rr-helper-pmos-package.sh" ] || { echo 'Refresh this pmOS installation to install packages safely.' >&2;exit 2; }
+        "$BB" chmod 700 "$guard" || exit 2
+        shift
+        "$guard" "$ROOTFS" /bin/sh /.rr-helper-pmos-package.sh "$@"
+        exit $?;;
+    esac
+fi
 bind() {
     source=$1; target=$2
     [ ! -L "$target" ] || { echo "Refusing a symbolic link mount target: $target" >&2; exit 2; }
@@ -87,6 +106,11 @@ bind /dev "$ROOTFS/dev"
 bind /dev/pts "$ROOTFS/dev/pts"
 bind /proc "$ROOTFS/proc"
 bind /sys "$ROOTFS/sys"
+if [ "$pmos_runtime" = 1 ];then
+    "$BB" mount -o remount,bind,ro "$ROOTFS/sys" "$ROOTFS/sys" || exit 2
+    # Hide raw Android partitions from routine pmOS terminal/desktop sessions.
+    [ ! -d "$ROOTFS/dev/block" ] || { "$BB" mount -t tmpfs -o ro,nosuid,nodev,noexec,mode=000,size=4k tmpfs "$ROOTFS/dev/block" || exit 2;mounted="$ROOTFS/dev/block $mounted"; }
+fi
 case "$existing:${RR_EXISTING_FAMILY-}" in
     1:postmarketos|1:pmos|1:nura)
         [ ! -L "$ROOTFS/run" ] || exit 2
@@ -139,6 +163,7 @@ PROMPT
     "$BB" rm -f "$prompt_file"
 }
 unset LD_PRELOAD LD_LIBRARY_PATH TMPDIR PREFIX ANDROID_ROOT ANDROID_DATA
+[ "$pmos_runtime" != 1 ] || export LD_PRELOAD=/.rr-helper-pmos-compat.so
 refresh_existing_prompt
 export HOME=/root USER=root LOGNAME=root
 if [ "$mode" = --check ]; then

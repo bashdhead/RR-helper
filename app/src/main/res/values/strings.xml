@@ -143,9 +143,10 @@ This cannot be undone. Type CONFIRM to continue.</string>
     <string name="installation_name_required">Enter a name for this installation.</string>
     <string name="installation_name_used">That name is already used. Choose another name.</string>
     <string name="fully_unmount">Unmount fully</string>
-    <string name="mount_distro_root">Mount /root/ to %1$s</string>
+    <string name="mount_distro_root">Mount home folders to %1$s</string>
     <string name="unmount_distro_root">Unmount %1$s</string>
-    <string name="distro_root_mounted">/root/ is mounted at %1$s.</string>
+    <string name="distro_root_mounted">Home folders are mounted at %1$s.</string>
+    <string name="shared_home_folders">Shared homes: %1$s</string>
     <string name="distro_root_unmounted">%1$s is unmounted.</string>
     <string name="distro_unmounted">%1$s is fully unmounted.</string>
     <string name="install_another">Install another chroot</string>
@@ -157,6 +158,7 @@ This cannot be undone. Type CONFIRM to continue.</string>
     <string name="installed_stopped">Stopped</string>
     <string name="installed_unavailable">The installation or its partition is unavailable.</string>
     <string name="distro_operation_failed">Could not complete the Linux operation</string>
+    <string name="distro_operation_busy">Another operation is already running for this distro. Please wait.</string>
     <string name="unmounting_distro">Shutting down and unmounting this distro…</string>
     <string name="delete_section">Delete</string>
     <string name="delete_distro">Delete distro</string>
@@ -164,6 +166,7 @@ This cannot be undone. Type CONFIRM to continue.</string>
     <string name="delete_confirm_title">Delete %1$s?</string>
     <string name="delete_confirm_message">This distro has been shut down and unmounted, including sdcard. Its running processes and mounts will be checked again before deletion.\n\nDelete all installed files in:\n%1$s\n\nThis cannot be undone. Type confirm below to delete this distro.</string>
     <string name="delete_confirm_hint">Type confirm</string>
+    <string name="delete_image_confirm_message">Delete all installed files in this distro’s inner root filesystem on:\n%1$s\n\nFilesystem UUID: %2$s\nMount point: %3$s\n\nThe mount point is not the backing partition. Only this selected inner filesystem is cleared; the disk-image partition table, separate boot partition, and other filesystems are preserved.\n\nThe distro must be stopped and unmounted. Its files and mounts will be checked again before deletion. This cannot be undone. Type confirm below to delete this distro.</string>
     <string name="delete_confirm_required">Type confirm exactly to delete this distro.</string>
     <string name="deleting_distro">Deleting this distro…</string>
     <string name="distro_deleted">%1$s was deleted.</string>
@@ -238,4 +241,8 @@ This cannot be undone. Type CONFIRM to continue.</string>
     <string name="device_model_code">%1$s · %2$s</string>
     <string name="device_kernel">Kernel %1$s</string>
     <string name="modem_switch">Dump modem before Quickboot</string>
+    <string name="postmarketos_installer">postmarketOS / Nura</string>
+    <string name="postmarketos_installer_description">Install postmarketOS for terminal and VNC on a Linux partition</string>
+    <string name="choose_postmarketos_partition">Choose postmarketOS partition</string>
+    <string name="postmarketos_download_details">This size covers the bootstrap archive. Additional signed pmOS packages download during installation. Runs under Android through chroot and VNC.</string>
 </resources>

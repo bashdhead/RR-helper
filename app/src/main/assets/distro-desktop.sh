@@ -42,6 +42,7 @@ if [ -f "$FILES/desktop-audio-relay" ]; then
     "$BB" cp "$FILES/desktop-audio-relay" "$temporary" && "$BB" chmod 700 "$temporary" && "$BB" mv -f "$temporary" "$ROOTFS/.rr-helper-audio-relay" || exit 2
 fi
 "$BB" cp "$FILES/distro-wallpaper.sh" "$temporary" && "$BB" chmod 600 "$temporary" && "$BB" mv -f "$temporary" "$ROOTFS/.rr-helper-wallpaper.sh" || fail 'Could not stage the wallpaper setup.'
+"$BB" cp "$FILES/distro-pmos-package.sh" "$temporary" && "$BB" chmod 600 "$temporary" && "$BB" mv -f "$temporary" "$ROOTFS/.rr-helper-pmos-package.sh" || fail 'Could not stage the pmOS package isolation setup.'
 if [ "$action" = wallpaper ]; then
     [ "$("$BB" dirname "$desktop")" = "$FILES/desktop-wallpapers" ] && [ -f "$desktop" ] && [ ! -L "$desktop" ] || fail 'The downloaded wallpaper is unavailable.'
     [ "${#display}" = 64 ] || exit 2

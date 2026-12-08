@@ -7,6 +7,22 @@ import java.util.Map;
 import static org.junit.Assert.*;
 
 public class DistroDiscoveryCacheTest {
+    @Test public void friendsNativeNuraIdentityRetainsItsLaunchablePartition() throws Exception {
+        PartitionTarget partition=new PartitionTarget("/dev/block/sda33","/dev/block/sda33","259:54","linux","ext4",
+                "01494fe7-d3a5-4761-ad75-07b2b511d801",511705088L,120957415424L);
+        DistroCatalog.Variant original=DistroCatalog.Variant.existing(DistroCatalog.detected("existing-linux","nura"),
+                "existing-1589b8528802","Nura edge","/data/local/lix/rr-partitions/6aeb94be9054",partition);
+        DistroInventory.Entry restored=DistroInventory.Entry.from(new DistroInventory.Entry(original,true,false,false).json());
+        assertTrue(restored.available);
+        assertFalse(restored.windows);
+        assertEquals("Nura edge",restored.label);
+        assertEquals("nura",restored.variant.family);
+        assertEquals("existing-1589b8528802",DistroInventory.existingId(restored.root));
+        assertEquals(restored.root,restored.variant.partition.mountBase);
+        assertEquals(511705088L,restored.variant.partition.imageOffset);
+        assertEquals(120957415424L,restored.variant.partition.imageBytes);
+    }
+
     @Test public void importedDistroRetainsItsRealFamilyAndDottedDirectory() throws Exception {
         DistroCatalog.Variant base=DistroCatalog.detected("existing-linux","postmarketos");
         DistroCatalog.Variant original=DistroCatalog.Variant.existing(base,"existing-pmos","postmarketOS edge","/data/local/pmOS.2026",null);

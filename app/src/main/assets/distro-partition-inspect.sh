@@ -11,6 +11,11 @@ shift
 FILES=$("$BB" dirname "$0")
 . "$FILES/distro-partition-common.sh"
 . "$FILES/distro-inspect-common.sh"
+partition_resolve_device "$1"
+filesystem_read "$PART_DEVICE" || exit 2
+if [ -n "$FS_LAYOUT" ];then
+    partition_select_inner || partition_fail "No Linux root filesystem was found inside $FS_DESCRIPTION."
+fi
 partition_resolve "$1"
 if [ "$2" != inherited ] && partition_namespace_pid; then
     exec "$BB" nsenter -t "$PART_NS_PID" -m -- "$BB" unshare -m --propagation private /system/bin/sh "$0" private "$PART_REQUEST" inherited
@@ -21,6 +26,8 @@ partition_emit deviceId "$PART_DEVICE_ID"
 partition_emit label "$PART_LABEL"
 partition_emit filesystem "$PART_FS"
 partition_emit uuid "$PART_UUID"
+partition_emit imageOffset "${IMAGE_OFFSET:-0}"
+partition_emit imageBytes "${IMAGE_SIZE:-0}"
 if [ "$PART_FS" != ext4 ] && [ "$PART_FS" != ext3 ] && [ "$PART_FS" != ext2 ]; then
     partition_emit content other
     partition_emit description "Existing $PART_FS filesystem"
@@ -30,10 +37,11 @@ key=$(printf '%s' "$PART_UUID" | "$BB" sha256sum); key=${key%% *}; key=$(printf 
 mount_base=/data/local/lix/rr-partitions/$key
 partition_emit mountBase "$mount_base"
 PART_MOUNT_OWNED=0
-ROOT=$("$BB" awk -v d="$PART_DEVICE_ID" '$3==d && $5 ~ /^\/data\/local\// {print $5; exit}' /proc/self/mountinfo)
+ROOT=
+if [ "${IMAGE_OFFSET:-0}" = 0 ];then ROOT=$("$BB" awk -v d="$PART_DEVICE_ID" '$3==d && $5 ~ /^\/data\/local\// {print $5; exit}' /proc/self/mountinfo);fi
 if [ -z "$ROOT" ]; then
     ROOT=$mount_base
-    partition_mount "$ROOT" ro
+    partition_existing_mount "$ROOT" ro
 else
     partition_existing_mount "$ROOT" ro
 fi

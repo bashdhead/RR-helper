@@ -24,6 +24,7 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
     private String page = "mode";
     private int requestGeneration;
     private PartitionTarget partition;
+    private boolean postmarketosMode;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -67,16 +68,20 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
 
     private void showModes() {
         partition = null;
+        postmarketosMode = false;
         reset("mode", getString(R.string.linux_installer));
         choice(getString(R.string.chroot_local), "/data/local/<distro_name>", R.drawable.ic_linux,
                 R.color.outline_red, this::showDistros);
         choice(getString(R.string.mainline_partition), getString(R.string.mainline_partition_description), R.drawable.ic_partition,
-                R.color.outline_blue, this::showPartitionModes);
+                R.color.outline_blue, () -> { postmarketosMode=false; showPartitionModes(); });
+        choice(getString(R.string.postmarketos_installer), getString(R.string.postmarketos_installer_description),
+                R.drawable.ic_postmarketos, R.color.outline_blue,
+                () -> { postmarketosMode=true; showPartitionModes(); });
     }
 
     private void showPartitionModes() {
         partition=null;
-        reset("partitionTarget",getString(R.string.choose_linux_partition));
+        reset("partitionTarget",getString(postmarketosMode ? R.string.choose_postmarketos_partition : R.string.choose_linux_partition));
         choice(getString(R.string.partition_by_number),"/dev/block/sdaX",R.drawable.ic_partition,R.color.outline_blue,() -> partitionInput(false));
         choice(getString(R.string.partition_by_name),"/dev/block/by-name/X",R.drawable.ic_partition,R.color.outline_blue,() -> partitionInput(true));
     }
@@ -123,17 +128,25 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
                             .setMessage(error==null ? getString(R.string.partition_inspection_failed) : error)
                             .setPositiveButton(android.R.string.ok,null).show();
                 } else if (result.empty()) {
-                    partition=result.target; showDistros();
+                    partition=result.target;
+                    choosePartitionDistro();
                 } else {
                     AlertDialog.Builder picker=UiDialogs.builder(this).setTitle(result.distroCount>0 ? R.string.existing_linux_found : R.string.partition_not_empty)
                             .setMessage(result.summary()+"\n\n"+getString(R.string.keep_or_format_description))
                             .setPositiveButton(R.string.keep_existing,(dialog,which) -> keepPartition(result))
                             .setNegativeButton(R.string.format_partition,(dialog,which) -> partitioning(result.target));
-                    if (result.canAdd) picker.setNeutralButton(R.string.install_another,(dialog,which) -> { partition=result.target; showDistros(); });
+                    if (result.canAdd) picker.setNeutralButton(R.string.install_another,(dialog,which) -> {
+                        partition=result.target;
+                        choosePartitionDistro();
+                    });
                     picker.show();
                 }
             });
         },"linux-partition-inspection").start();
+    }
+
+    private void choosePartitionDistro() {
+        if (postmarketosMode) fetch(DistroCatalog.find("postmarketos")); else showDistros();
     }
 
     private void keepPartition(PartitionRepository.Info info) {
@@ -231,6 +244,7 @@ public final class LinuxInstallerActivity extends AppCompatActivity {
         ((TextView) panel.findViewById(R.id.distro_details)).setText(getString(R.string.distro_info,
                 info.variant.label, info.filename, Formatter.formatFileSize(this, info.size),
                 "/sdcard/distros/" + info.filename, info.variant.target(), info.url)
+                + ("postmarketos".equals(info.variant.family) ? "\n\n" + getString(R.string.postmarketos_download_details) : "")
                 + (alreadyDownloaded ? "\n\n" + getString(R.string.distro_saved_archive_found) : ""));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel);

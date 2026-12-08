@@ -7,6 +7,14 @@ import java.util.LinkedHashMap;
 import static org.junit.Assert.*;
 
 public class DistroCacheTest {
+    @Test public void cacheRetainsDetectedHomeFoldersAndSupportsOlderEntries() throws Exception {
+        DistroCatalog.Variant variant=new DistroCatalog.Variant(DistroCatalog.find("alpine"),"alpine-1234abcd","Work Linux",null,3);
+        DistroInventory.Entry entry=new DistroInventory.Entry(variant,true,true,false,true,"Work_Linux","ext4","","root: /root; ilya: /home/ilya");
+        DistroInventory.Entry restored=DistroInventory.Entry.from(new JSONObject(entry.json().toString()));
+        assertEquals("root: /root; ilya: /home/ilya",restored.sharedHomes);
+        JSONObject old=new JSONObject(entry.json().toString());old.remove("sharedHomes");
+        assertEquals("",DistroInventory.Entry.from(old).sharedHomes);
+    }
     @Test public void cachedInstanceRetainsLocationNameAndSharedMount() throws Exception {
         DistroCatalog.Variant variant=new DistroCatalog.Variant(DistroCatalog.find("alpine"),"alpine-1234abcd","Work Linux",null,3);
         DistroInventory.Entry entry=new DistroInventory.Entry(variant,true,true,false,true,"Work_Linux");

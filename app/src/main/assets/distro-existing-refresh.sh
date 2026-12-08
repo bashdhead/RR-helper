@@ -28,7 +28,7 @@ if [ -n "$REQUEST" ]; then
 fi
 cleanup() { [ "$PART_MOUNT_OWNED" != 1 ] || "$BB" umount "$MOUNT_BASE" 2>/dev/null; }
 trap cleanup EXIT
-[ -d "$ROOTFS/root" ] && [ ! -L "$ROOTFS" ] || fail 'The existing chroot is unavailable.'
+[ -d "$ROOTFS" ] && [ ! -L "$ROOTFS" ] || fail 'The existing chroot is unavailable.'
 distro_os_file "$ROOTFS" >/dev/null || fail 'The folder does not contain an installed Linux distro.'
 # Imported lix filesystems predate RR's prompt hook and can retain a stale
 # hostname such as "kali". Refresh the hook from the registered catalog so
@@ -48,7 +48,7 @@ partition_label_b64=$(printf '%s' "${PART_LABEL-}" | "$BB" base64 -w 0)
 printf "ROOTFS='%s'\nFAMILY='%s'\nCATALOG='%s'\nNAME_B64='%s'\nNUMBER='%s'\nUSER_ID='%s'\nREQUEST='%s'\nUUID='%s'\nMOUNT_BASE='%s'\nDEVICE='%s'\nDEVICE_ID='%s'\nFILESYSTEM='%s'\nPARTITION_LABEL_B64='%s'\n" "$ROOTFS" "$FAMILY" "$CATALOG" "$NAME_B64" "$NUMBER" "$USER_ID" "$REQUEST" "$UUID" "$MOUNT_BASE" "${PART_DEVICE-}" "${PART_DEVICE_ID-}" "${PART_FS-}" "$partition_label_b64" > "$REG/.config-$$" || exit 2
 "$BB" chmod 600 "$REG/.config-$$" && "$BB" mv -f "$REG/.config-$$" "$REG/config" || exit 2
 printf "IMAGE_OFFSET='%s'\nIMAGE_SIZE='%s'\n" "$IMAGE_OFFSET" "$IMAGE_SIZE" >> "$REG/config" || exit 2
-for pair in distro-existing-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh filesystem-probe:filesystem-probe distro-inspect-common.sh:inspect.sh distro-pmos-prepare.sh:pmos.sh; do
+for pair in distro-existing-launch.sh:launch.sh distro-launch.sh:core.sh distro-partition-common.sh:common.sh filesystem-probe:filesystem-probe distro-inspect-common.sh:inspect.sh distro-pmos-prepare.sh:pmos.sh pmos-sandbox:pmos-sandbox libpmos-android-compat.so:libpmos-android-compat.so; do
     source=${pair%:*}; destination=${pair#*:}
     "$BB" cp "$FILES/$source" "$REG/.asset-$$" || exit 2
     "$BB" chmod 700 "$REG/.asset-$$" && "$BB" mv -f "$REG/.asset-$$" "$REG/$destination" || exit 2

@@ -1,6 +1,22 @@
 # Shared resolution and process checks for shutdown, unmount, inventory and deletion.
 RUNTIME_FILES=$("$BB" dirname "$0")
 . "$RUNTIME_FILES/distro-inspect-common.sh"
+distro_operation_lock() {
+    operation_id=$1
+    distro_safe_id "$operation_id" || fail 'Invalid Linux installation identity.'
+    operation_directory=/data/local/.rr-helper-operation-locks
+    operation_file=$operation_directory/$operation_id
+    [ ! -L "$operation_directory" ] && [ ! -L "$operation_file" ] || fail 'Invalid distro operation lock.'
+    "$BB" mkdir -p "$operation_directory" && "$BB" chmod 700 "$operation_directory" || exit 2
+    # Nested helpers inherit the same locked open file. Exit/crash releases it.
+    if [ "${RR_HELPER_OPERATION_ID-}" != "$operation_id" ] || [ "$("$BB" readlink /proc/self/fd/8 8>&8 2>/dev/null)" != "$operation_file" ];then
+        exec 8>"$operation_file" || exit 2
+    fi
+    # Android mksh marks script-opened descriptors close-on-exec unless an
+    # explicit redirection passes them to the child.
+    "$BB" flock -n 8 8>&8 || fail 'Another operation is already running for this distro. Please wait.'
+    RR_HELPER_OPERATION_ID=$operation_id;export RR_HELPER_OPERATION_ID
+}
 distro_resolve() {
     id=$1
     distro_safe_id "$id" || fail 'Invalid Linux installation identity.'

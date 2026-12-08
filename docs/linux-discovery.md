@@ -16,11 +16,13 @@ These are the rootfs versions supplied by AnLinux. Desktop package installation 
 
 # postmarketOS images and chroot access
 
-A readable, unencrypted filesystem inside a GPT/MBR rootfs image now gets the same launch, shortcut, desktop/VNC, shutdown and shared `/root` controls as an imported directory root. The vayu overlay specifies 4096-byte sectors; both that layout and 512-byte images are recognized. RR records the inner filesystem UUID, exact byte offset and length, and verifies them on each mount. A bounded loop mapping exposes only that filesystem and clears itself after the last mount closes. The image's partition table and boot partition are retained. Deleting an imported image root through RR is disabled.
+A readable, unencrypted filesystem inside a GPT/MBR rootfs image now gets the same launch, shortcut, desktop/VNC, shutdown and shared `/root` controls as an imported directory root. The vayu overlay specifies 4096-byte sectors; both that layout and 512-byte images are recognized. RR records the inner filesystem UUID, exact byte offset and length, and verifies them on each mount. A bounded device-mapper mapping exposes only that filesystem on physical partitions; regular image files use auto-clearing loops. Mappings clear after the last mount closes. The image's partition table and boot partition are retained. Deleting an imported image root through RR is disabled.
 
 Imported postmarketOS roots receive Android's internet group for root login, a private `/run`, and a resolver bind for the current chroot session. Their native resolver configuration is retained. VNC uses a supported X11 desktop such as XFCE. Native Phosh and Plasma Mobile are Wayland sessions; install an X11 desktop alongside them for this VNC flow.
 
-The Android kernel must support the filesystem and its features. LUKS-encrypted roots remain identified but need unlocking in Linux before chroot access is available. No native postmarketOS installation is present on the development phone; validation uses a disposable 4096-byte GPT image with a real ARM64 Alpine/APK userspace and postmarketOS identity metadata.
+The Android kernel must support the filesystem and its features. LUKS-encrypted roots remain identified but need unlocking in Linux before chroot access is available. The on-phone validation now uses genuine postmarketOS/Nura packages inside a 4096-byte GPT image on the owner's backed-up `cust` partition. Discovery, terminal login, partition inspection, free-space checks, and an authenticated XFCE/VNC restart passed. This runs under Android's kernel; native postmarketOS boot remains a separate operation.
+
+The Installer's postmarketOS / Nura method selects a Linux partition by `sda` number or by-name, offers Keep for an existing installation, and builds the signed pmOS packages on Android. Package construction uses the restrictions described in [postmarketos-android.md](postmarketos-android.md).
 
 # Distro artwork
 

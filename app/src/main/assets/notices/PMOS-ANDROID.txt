@@ -1,0 +1,10 @@
+postmarketOS / Nura Android construction
+
+The native constructor and compatibility source are GPL-3.0-or-later.
+See native/pmos-sandbox.c, native/pmos-android-compat.c and
+docs/postmarketos-android.md in the source tree.
+
+pmos-keys.tar contains public APK verification keys distributed by pmbootstrap
+at pmb/data/keys (https://gitlab.nura.eco/nura/pmbootstrap).
+These are verification keys, not private signing keys. Package signatures
+remain enabled. The root filesystem packages retain their upstream licenses.

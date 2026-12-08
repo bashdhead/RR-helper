@@ -15,7 +15,7 @@ public class DistroCatalogTest {
             assertTrue(variant.target().startsWith("/data/local/"));
             assertNotEquals("/data/local/lix", variant.target());
         }
-        assertEquals(15, paths.size());
+        assertEquals(16, paths.size());
     }
 
     @Test public void ubuntuIncludesAllRequestedReleases() {
